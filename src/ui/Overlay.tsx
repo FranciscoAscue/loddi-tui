@@ -12,7 +12,6 @@ export function Overlay({children, width}: {children: ReactNode; width: number})
       borderColor="cyan"
       padding={1}
       flexDirection="column"
-      backgroundColor="black"
     >
       {children}
     </Box>

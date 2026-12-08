@@ -24,11 +24,11 @@ git clone https://github.com/FranciscoAscue/loddi-tui.git
 cd loddi-tui
 npm ci
 npm pack --ignore-scripts
-npm install --global .\loddi-tui-0.2.0.tgz
+npm install --global .\loddi-tui-0.3.0.tgz
 loddi --version
 ```
 
-`npm ci` runs the `prepare` build, and `npm pack` creates a portable package without depending on npm's Git-install behavior. The tarball name shown above matches v0.2.0; use the filename printed by `npm pack` if it changes. These commands track `master`, so updates may change the installed code. For a reproducible install, check out a reviewed commit before `npm ci`. Review the installer source before piping it to Bash.
+`npm ci` builds Loddi and `npm pack` creates the npm tarball. Use the filename printed by `npm pack` if it differs from the example. These commands install from `master`. To install from a specific commit, check it out before running `npm ci`.
 
 ## From npm (recommended once published)
 
@@ -79,6 +79,8 @@ npm uninstall --global loddi-tui
 ## Optional publishing tools
 
 Loddi works without Pandoc or Typst for writing. They are only needed for exporting to EPUB or PDF.
+
+In 0.3.0, run `loddi init ./my-book --publishing` to set up the tools while creating a book. Run `loddi tools setup` for an existing installation. Both reuse available executables and install missing tools into user data.
 
 Install them from inside the TUI (`/` → `/install pandoc`, `/install typst`) or from the command line:
 

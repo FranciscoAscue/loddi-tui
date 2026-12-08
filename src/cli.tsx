@@ -8,10 +8,10 @@ import {render} from 'ink';
 import {initializeProject, loadProject, loadStandaloneDocument} from './services/project.js';
 import {checkProject} from './services/check.js';
 import {exportBook, ExportFormat} from './services/export.js';
-import {isExportStyle, type ExportStyle} from './services/export-style.js';
-import {inspectTools, installPandoc, installTypst, platformLabel} from './services/tools.js';
+import {installExportStyle, listExportStyles} from './services/export-style.js';
+import {inspectTools, installPandoc, installTypst, platformLabel, resolveTool} from './services/tools.js';
 import {App, StandaloneEditor} from './ui/App.js';
-import {checkForUpdate, currentVersion, installPortableUpdate} from './services/update.js';
+import {activatePortableUpdate, checkForUpdate, currentVersion, installPortableUpdate, runActivePortable} from './services/update.js';
 
 const program = new Command()
   .name('loddi')
@@ -48,7 +48,9 @@ program
           return;
         }
         const launcher = await installPortableUpdate(status, message => process.stdout.write(`${message}\n`));
-        process.stdout.write(`Run the new version with: ${JSON.stringify(launcher)}\n`);
+        await activatePortableUpdate(status.version);
+        process.stdout.write(`Loddi v${status.version} is active. Run loddi again.\n`);
+        process.stdout.write(`Portable launcher: ${JSON.stringify(launcher)}\n`);
         process.stdout.write('Your existing Loddi installation and manuscripts were not changed.\n');
       }
     }
@@ -60,7 +62,9 @@ program
   .argument('[directory]', 'Project directory', '.')
   .option('-t, --title <title>', 'Book title')
   .option('--adopt', 'Index existing Markdown files without moving or rewriting them')
-  .action(async (directory: string, options: {title?: string; adopt?: boolean}) => {
+  .option('--publishing', 'Set up missing Pandoc and Typst tools before creating the project')
+  .action(async (directory: string, options: {title?: string; adopt?: boolean; publishing?: boolean}) => {
+    if (options.publishing) await setupPublishing();
     const project = await initializeProject(directory, options.title, {adoptExisting: options.adopt === true});
     process.stdout.write(`Project created at ${project.root}\n`);
     if (options.adopt) process.stdout.write(`Indexed ${project.book.content.length} Markdown files.\n`);
@@ -91,17 +95,33 @@ program
   .description('Export a book without opening the TUI')
   .argument('<format>', 'Output format: epub or pdf')
   .argument('[directory]', 'Project directory', '.')
-  .option('--style <style>', 'Book layout: literary or academic (omit to keep the original layout)')
+  .option('--style <style>', 'Book layout ID from loddi styles list')
   .action(async (format: string, directory: string, options: {style?: string}) => {
     if (format !== 'epub' && format !== 'pdf') throw new Error('Format must be epub or pdf.');
-    if (options.style && !isExportStyle(options.style)) throw new Error('Style must be literary or academic.');
     const project = await loadProject(directory);
-    const style = options.style as ExportStyle | undefined;
+    const style = options.style;
     const output = await exportBook(project, format as ExportFormat, message => process.stdout.write(`${message}\n`), style ? {style} : {});
     process.stdout.write(`Export complete: ${output}\n`);
   });
 
 const toolsCommand = program.command('tools').description('Inspect and install optional publishing tools');
+
+async function setupPublishing() {
+  const progress = (message: string) => process.stdout.write(message + '\n');
+  if (!await resolveTool('pandoc')) await installPandoc(progress);
+  if (!await resolveTool('typst')) await installTypst(progress);
+  progress('Pandoc and Typst are ready.');
+}
+
+toolsCommand.command('setup').description('Set up missing publishing tools').action(setupPublishing);
+
+const stylesCommand = program.command('styles').description('Manage book layout modules');
+stylesCommand.command('list', {isDefault: true}).action(async () => {
+  for (const [id, profile] of await listExportStyles()) console.log(id + ' · ' + profile.label);
+});
+stylesCommand.command('install').argument('<module.json>').action(async (file: string) => {
+  console.log('Installed style: ' + await installExportStyle(file));
+});
 
 toolsCommand
   .command('status', {isDefault: true})
@@ -139,7 +159,9 @@ program
     await instance.waitUntilExit();
   });
 
-program.parseAsync().catch(error => {
+const activeExitCode = runActivePortable(process.argv.slice(2));
+if (activeExitCode !== undefined) process.exitCode = activeExitCode;
+else program.parseAsync().catch(error => {
   process.stderr.write(`Error: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });

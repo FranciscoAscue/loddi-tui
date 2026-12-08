@@ -3,18 +3,21 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 
-export type AiMode = 'insert' | 'edit' | 'chat';
+export type AiMode = 'insert' | 'edit' | 'chat' | 'proofread';
 
 export interface AiRequest {
   mode: AiMode;
   instruction: string;
   context: string;
   label: string;
+  model?: string;
   history?: Array<{question: string; answer: string}>;
 }
 
 export function buildCodexPrompt(request: AiRequest): string {
-  const task = request.mode === 'chat'
+  const task = request.mode === 'proofread'
+    ? 'Correct spelling and punctuation only. Preserve language, wording, voice, Markdown markup, and line breaks. Return only the complete revised paragraph. If it needs no changes, return it unchanged.'
+    : request.mode === 'chat'
     ? 'Answer the question about the Markdown excerpt. Do not edit files.'
     : request.mode === 'edit'
       ? 'Return only the complete replacement Markdown for this excerpt, with no commentary or outer wrapper. Preserve the original structure unless requested otherwise.'
@@ -39,11 +42,14 @@ export function buildCodexPrompt(request: AiRequest): string {
 }
 
 export async function askCodex(request: AiRequest, signal?: AbortSignal): Promise<string> {
+  if (request.model && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(request.model)) {
+    throw new Error('Enter a valid Codex model ID, or leave it blank for the CLI default.');
+  }
   const workingDirectory = await mkdtemp(path.join(tmpdir(), 'loddi-codex-'));
   try {
     const args = [
       'exec', '--sandbox', 'read-only', '--ephemeral', '--ignore-user-config',
-      '--skip-git-repo-check', '-',
+      '--skip-git-repo-check', ...(request.model ? ['--model', request.model] : []), '-',
     ];
     const executable = process.platform === 'win32' ? 'codex.cmd' : 'codex';
     return await new Promise<string>((resolve, reject) => {

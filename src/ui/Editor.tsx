@@ -17,6 +17,7 @@ import {
 import {cursorFromMouse, parseMouseInput} from '../domain/editor-mouse.js';
 import {editorTab, graphemeEndAt, moveCursorVisual, visualViewport} from '../domain/editor-layout.js';
 import {applyAiEdit, blockText, validateAiEdit} from '../domain/ai-edit.js';
+import {findProseParagraph} from '../domain/markdown-editing.js';
 import {askCodex, type AiMode} from '../services/codex.js';
 import {getCodexAuthStatus, loginCodexWithDevice, type CodexAuthStatus} from '../services/codex-auth.js';
 import {BookProject, readDocument, saveDocument} from '../services/project.js';
@@ -36,6 +37,7 @@ const insertOptions: Array<{key: string; template: InsertTemplate; label: string
 ];
 const menuOptions = [
   {key: 'A', label: 'AI assistant (insert / edit / chat)'},
+  {key: 'P', label: 'Proofread paragraph with Codex'},
   ...insertOptions.map(option => ({key: option.key, label: option.label, template: option.template as InsertTemplate})),
   {key: 'E', label: 'Edit block at cursor'},
   {key: 'X', label: 'Delete block at cursor'},
@@ -71,8 +73,8 @@ export function SourceView({buffer, height, sourceWidth}: {buffer: EditorBuffer;
   const {rows, start} = visualViewport(buffer, sourceWidth, height);
   const visible = rows.slice(start, start + height);
   const gutterWidth = String(buffer.lines.length).length;
-  const kinds = classifyMarkdownLines(buffer.lines);
-  const languages = fencedLanguagesForLines(buffer.lines);
+  const kinds = useMemo(() => classifyMarkdownLines(buffer.lines), [buffer.lines]);
+  const languages = useMemo(() => fencedLanguagesForLines(buffer.lines), [buffer.lines]);
   return (
     <Box flexDirection="column" overflow="hidden">
       {visible.map((visual, offset) => {
@@ -106,7 +108,28 @@ export function Editor({
 }) {
   const {stdout} = useStdout();
   const {columns, rows} = useWindowSize();
-  const [buffer, setBuffer] = useState<EditorBuffer>(() => createBuffer(''));
+  const [history, setHistory] = useState<{buffer: EditorBuffer; undo: EditorBuffer[]; redo: EditorBuffer[]}>(() => ({
+    buffer: createBuffer(''), undo: [], redo: [],
+  }));
+  const {buffer} = history;
+  function setBuffer(edit: (value: EditorBuffer) => EditorBuffer) {
+    setHistory(previous => {
+      const next = edit(previous.buffer);
+      if (next.lines === previous.buffer.lines) return {...previous, buffer: next};
+      if (next.lines.length === previous.buffer.lines.length && next.lines.every((line, index) => line === previous.buffer.lines[index])) return previous;
+      return {buffer: next, undo: [...previous.undo.slice(-99), previous.buffer], redo: []};
+    });
+  }
+  function travel(reverse: boolean) {
+    setHistory(previous => {
+      const from = reverse ? previous.undo : previous.redo;
+      const next = from.at(-1);
+      if (!next) return previous;
+      return reverse
+        ? {buffer: next, undo: from.slice(0, -1), redo: [...previous.redo, previous.buffer]}
+        : {buffer: next, undo: [...previous.undo, previous.buffer], redo: from.slice(0, -1)};
+    });
+  }
   const [savedText, setSavedText] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [insertMenu, setInsertMenu] = useState(false);
@@ -122,6 +145,10 @@ export function Editor({
   const [quitArmed, setQuitArmed] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiMode, setAiMode] = useState<AiMode>('insert');
+  const [aiModel, setAiModel] = useState(process.env['LODDI_CODEX_MODEL'] ?? '');
+  const [proofModel, setProofModel] = useState(process.env['LODDI_PROOFREAD_MODEL'] ?? aiModel);
+  const [editingModel, setEditingModel] = useState(false);
+  const activeModel = aiMode === 'proofread' ? proofModel : aiModel;
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -132,7 +159,7 @@ export function Editor({
   const [aiAuthOutput, setAiAuthOutput] = useState('');
   const aiAbort = useRef<AbortController | undefined>(undefined);
   const authAbort = useRef<AbortController | undefined>(undefined);
-  const contents = serializeBuffer(buffer);
+  const contents = useMemo(() => buffer.lines.join('\n'), [buffer.lines]);
   const dirty = contents !== savedText;
   const height = Math.max(1, (rows || 24) - (updateNotice ? 7 : 6));
   const sourceWidth = Math.max(2, (columns || 80) - 10 - String(buffer.lines.length).length);
@@ -161,8 +188,9 @@ export function Editor({
     void readDocument(project, relativePath)
       .then(text => {
         if (!active) return;
-        setBuffer(createBuffer(text));
-        setSavedText(text);
+        const initial = createBuffer(text);
+        setHistory({buffer: initial, undo: [], redo: []});
+        setSavedText(serializeBuffer(initial));
         setLoaded(true);
         setStatus('Ready');
       })
@@ -202,9 +230,10 @@ export function Editor({
 
   function chooseMenuOption(option: (typeof menuOptions)[number]) {
     setInsertMenu(false);
-    if (option.key === 'A') {
+    if (option.key === 'A' || option.key === 'P') {
       authAbort.current?.abort();
-      setAiMode('insert');
+      setAiMode(option.key === 'P' ? 'proofread' : 'insert');
+      setEditingModel(false);
       setAiPrompt('');
       setAiError('');
       setAiResult(undefined);
@@ -271,7 +300,11 @@ export function Editor({
 
   async function submitAi(instruction: string) {
     if (!instruction.trim() || aiBusy || aiAuth.kind !== 'ready') return;
-    const block = aiMode === 'edit' ? findMarkdownBlock(buffer) : undefined;
+    const block = aiMode === 'proofread' ? findProseParagraph(buffer) : aiMode === 'edit' ? findMarkdownBlock(buffer) : undefined;
+    if (aiMode === 'proofread' && !block) {
+      setAiError('Place the cursor inside a prose paragraph.');
+      return;
+    }
     if (aiMode === 'edit' && !block) {
       setAiError('Move the cursor into a Markdown block before choosing Edit.');
       return;
@@ -293,10 +326,13 @@ export function Editor({
         instruction: instruction.trim(),
         context,
         label: contextBlock?.label ?? 'current line',
+        ...(activeModel.trim() ? {model: activeModel.trim()} : {}),
         ...(aiMode === 'chat' ? {history: aiHistory.slice(-4)} : {}),
       }, controller.signal);
       if (controller.signal.aborted) return;
-      const error = aiMode === 'edit' ? validateAiEdit(text, block) : aiMode === 'insert' ? validateAiEdit(text) : undefined;
+      const error = aiMode === 'proofread' && (text.split('\n').length !== context.split('\n').length || /\n\s*\n/.test(text))
+        ? 'The proposal changed the paragraph structure. No changes applied.'
+        : aiMode !== 'chat' ? validateAiEdit(text, block) : undefined;
       if (error) {
         setAiError(error);
         return;
@@ -341,7 +377,11 @@ export function Editor({
             closeAi();
           } else setAiError('The document changed. Discard and ask Codex again.');
         }
-      } else if (!aiBusy && key.tab) {
+      } else if (!aiBusy && key.ctrl && input === 'o') {
+        setEditingModel(value => !value);
+      } else if (!aiBusy && !editingModel && aiMode === 'proofread' && key.return) {
+        void submitAi('Correct only spelling and punctuation in this paragraph.');
+      } else if (!aiBusy && !editingModel && aiMode !== 'proofread' && key.tab) {
         setAiMode(value => value === 'insert' ? 'edit' : value === 'edit' ? 'chat' : 'insert');
         setAiError('');
       }
@@ -418,7 +458,9 @@ export function Editor({
       return;
     }
     setQuitArmed(false);
-    if (key.leftArrow) setBuffer(value => moveCursor(value, key.ctrl ? 'wordLeft' : 'left'));
+    if (key.ctrl && input.toLowerCase() === 'z') travel(!key.shift);
+    else if (key.ctrl && input === 'y') travel(false);
+    else if (key.leftArrow) setBuffer(value => moveCursor(value, key.ctrl ? 'wordLeft' : 'left'));
     else if (key.rightArrow) setBuffer(value => moveCursor(value, key.ctrl ? 'wordRight' : 'right'));
     else if (key.upArrow) setBuffer(value => moveCursorVisual(value, sourceWidth, 'up'));
     else if (key.downArrow) setBuffer(value => moveCursorVisual(value, sourceWidth, 'down'));
@@ -511,7 +553,14 @@ export function Editor({
   );
 
   if (aiOpen) {
-    const previewLines = aiResult?.text.split('\n') ?? [];
+    const proposed = aiResult?.text.split('\n') ?? [];
+    const original = aiResult?.block ? blockText(buffer, aiResult.block).split('\n') : undefined;
+    const previewLines: Array<{text: string; color?: string}> = original && original.length === proposed.length
+      ? proposed.flatMap((line, index) => line === original[index]
+        ? [{text: line}]
+        : [{text: '- ' + original[index], color: 'red'}, {text: '+ ' + line, color: 'green'}])
+      : [...(original?.map(line => ({text: '- ' + line, color: 'red'})) ?? []),
+        ...proposed.map(line => ({text: original ? '+ ' + line : line, ...(original ? {color: 'green'} : {})}))];
     const previewHeight = Math.max(4, Math.min(12, (stdout.rows || 24) - 10));
     const previewStart = Math.min(aiPreviewOffset, Math.max(0, previewLines.length - previewHeight));
     return (
@@ -550,8 +599,16 @@ export function Editor({
         {aiAuth.kind === 'ready' && (
           <Box flexDirection="column">
             <Text color="green">{aiAuth.detail}</Text>
-            <Text dimColor>Mode: {aiMode === 'insert' ? 'Insert at cursor' : aiMode === 'edit' ? 'Edit block at cursor' : 'Chat'} · Tab change mode · Esc close</Text>
-            {!aiResult && !aiBusy && <Prompt label="Ask Codex" value={aiPrompt} onChange={setAiPrompt} onSubmit={value => { void submitAi(value); }} />}
+            <Text dimColor>Mode: {aiMode} · {aiMode !== 'proofread' ? 'Tab change mode · ' : ''}Esc close</Text>
+            <Text dimColor>Model: {activeModel || 'Codex CLI default'} · Ctrl+O change model</Text>
+            {!aiResult && !aiBusy && (editingModel
+              ? <Prompt label="Model ID (blank for default)" value={activeModel} onChange={aiMode === 'proofread' ? setProofModel : setAiModel} onSubmit={() => setEditingModel(false)} />
+              : aiMode === 'proofread'
+                ? <Text>{(() => {
+                  const paragraph = findProseParagraph(buffer);
+                  return paragraph ? `Lines ${paragraph.startRow + 1}–${paragraph.endRow + 1} selected · Enter review correction` : 'Place the cursor in a prose paragraph.';
+                })()}</Text>
+                : <Prompt label="Ask Codex" value={aiPrompt} onChange={setAiPrompt} onSubmit={value => { void submitAi(value); }} />)}
             {aiBusy && <Text color="cyan">Codex is working… Esc cancels</Text>}
             {aiError && <Text color="yellow">{aiError}</Text>}
           </Box>
@@ -560,7 +617,9 @@ export function Editor({
           <Box flexDirection="column" marginTop={1}>
             <Text dimColor>{aiResult.mode === 'chat' ? 'Answer' : 'Proposal — review before applying'} · {previewLines.length} lines</Text>
             <Box flexDirection="column" height={previewHeight} overflow="hidden">
-              {previewLines.slice(previewStart, previewStart + previewHeight).map((line, index) => <Text key={previewStart + index} wrap="truncate-end">{line || ' '}</Text>)}
+              {previewLines.slice(previewStart, previewStart + previewHeight).map((line, index) => (
+                <Text key={previewStart + index} wrap="truncate-end" {...(line.color ? {color: line.color} : {})}>{line.text || ' '}</Text>
+              ))}
             </Box>
             <Text dimColor>↑↓/PgUp/PgDn scroll · {aiResult.mode === 'chat' ? 'Enter ask again' : 'Enter apply to unsaved buffer'} · Esc discard</Text>
           </Box>

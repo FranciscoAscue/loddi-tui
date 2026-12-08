@@ -48,7 +48,7 @@ Until the npm registry release, Linux and macOS users can inspect and run [`scri
 curl -fsSL https://raw.githubusercontent.com/FranciscoAscue/loddi-tui/master/scripts/install.sh | bash
 ```
 
-On Windows PowerShell, clone the repository, run `npm ci`, create a tarball with `npm pack --ignore-scripts`, and install that tarball with `npm install --global .\loddi-tui-0.2.0.tgz`. Both routes require Node.js 22.20+ and npm; the shell route also requires curl and tar, and the Windows route requires Git. Review remote scripts before running them.
+Install from source to use Loddi 0.3.0. On Windows PowerShell, clone the repository, run `npm ci`, create a tarball with `npm pack --ignore-scripts`, and install it with `npm install --global .\loddi-tui-0.3.0.tgz`. Use the filename printed by `npm pack` if it differs. Both routes require Node.js 22.20+ and npm. The shell route also requires curl and tar, and the Windows route requires Git.
 
 ## Development
 
@@ -97,12 +97,35 @@ npm run dev -- ./my-book
 
 ## Publishing tools
 
+In Loddi 0.3.0, open `/settings` in a book to edit its title, subtitle, authors and language. Press `Ctrl+S` to save the manifest and refresh the generated contents. Edit the cover text separately in its Markdown file.
+
+Set up publishing during project creation with `loddi init ./my-book --publishing`. For an existing project, run `loddi tools setup`. These commands reuse available Pandoc and Typst executables and download missing ones to Loddi's user data. Regular `loddi init` also works offline.
+
+The export screen selects format with Left/Right and style with Up/Down. Literary and Academic are built in. List layouts with `loddi styles list`, install a trusted JSON module with `loddi styles install ./my-style.json`, and export with `loddi export pdf ./my-book --style my-style`. Styled PDFs use Typst. A module supplies metadata, Typst header code and EPUB CSS. Install modules from authors you trust.
+
+Example module:
+
+```json
+{
+  "id": "my-style",
+  "label": "My book style",
+  "description": "A5 with larger text",
+  "metadata": {"papersize": "a5", "fontsize": "12pt"},
+  "typstHeader": "#set par(justify: true)",
+  "epubCss": "body { line-height: 1.5; }",
+  "numberedSections": false
+}
+```
+
+In the editor, press `Ctrl+P` then `P` to proofread the paragraph at the cursor. Loddi shows the selected line range. Press Enter to request a proposal, review it, then press Enter to apply it to the buffer or Esc to discard. `Ctrl+S` saves the file. The assistant and proofreader each allow a model override with `Ctrl+O`. Set `LODDI_CODEX_MODEL` and `LODDI_PROOFREAD_MODEL` to keep your preferred model IDs across sessions. A blank model uses the Codex CLI default. Available models and their usage costs depend on your Codex account.
+
 From the launcher, type `/` to reveal publishing commands above the input.
 
 Type `/` or press `Ctrl+P` to reveal commands. Direct commands include:
 
 ```text
 /export pdf
+/settings
 /export epub
 /install pandoc
 /install typst

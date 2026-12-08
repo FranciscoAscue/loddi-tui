@@ -24,7 +24,11 @@ export function graphemeEndAt(line: string, column: number): number {
   return part ? part.index + part.segment.length : line.length;
 }
 
+const layoutCache = new WeakMap<string[], {width: number; rows: VisualRow[]}>();
+
 export function visualRows(lines: string[], width: number): VisualRow[] {
+  const cached = layoutCache.get(lines);
+  if (cached?.width === width) return cached.rows;
   const limit = Number.isFinite(width) ? Math.max(2, Math.floor(width)) : Infinity;
   const rows: VisualRow[] = [];
   lines.forEach((line, row) => {
@@ -48,6 +52,7 @@ export function visualRows(lines: string[], width: number): VisualRow[] {
       start = end;
     }
   });
+  layoutCache.set(lines, {width, rows});
   return rows;
 }
 

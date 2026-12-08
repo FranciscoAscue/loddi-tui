@@ -38,6 +38,7 @@ export function HelpScreen({onBack}: {onBack: () => void}) {
           <Text dimColor>Ctrl+N chapter · Ctrl+T section · Ctrl+O cover</Text>
           <Text dimColor>Ctrl+E rename · Ctrl+W remove · Alt+↑/↓ reorder</Text>
           <Text dimColor>Ctrl+X export · Ctrl+R review · Ctrl+D/Q quit</Text>
+          <Text dimColor>/settings edit book metadata</Text>
           <Text dimColor>Startup suggests loddi update when newer · /update opens installer</Text>
 
           <Section label="Editor" />
@@ -45,7 +46,8 @@ export function HelpScreen({onBack}: {onBack: () => void}) {
           <Text dimColor>Tab indent (2 spaces) · Ctrl+Del delete next word</Text>
           <Text dimColor>Long lines wrap · PgUp/PgDn page · mouse click/wheel · Ctrl+←/→ word</Text>
           <Text dimColor>Ctrl+D delete line · Ctrl+Q back</Text>
-          <Text dimColor>Insert: A AI · H/B/L/C/D/M/I · E edit · X delete</Text>
+          <Text dimColor>Ctrl+Z undo · Ctrl+Y redo</Text>
+          <Text dimColor>Ctrl+P then A assistant or P proofread · Ctrl+O choose model</Text>
           <Text dimColor>AI: sign in by device code if needed · Insert default · Tab Edit/Chat</Text>
           <Text dimColor>Citations: ↑↓ select · Tab collect · Ctrl+T citation form</Text>
 

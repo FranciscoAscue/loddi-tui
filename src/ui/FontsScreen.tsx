@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Box, Text, useInput, useStdout} from 'ink';
+import {Box, Text, useInput, useWindowSize} from 'ink';
 import TextInput from 'ink-text-input';
 import {getListWindow} from '../domain/launcher.js';
 import {listSystemFonts} from '../services/fonts.js';
@@ -19,13 +19,13 @@ export function FontsScreen({
   onBack: () => void;
   onChanged: () => void;
 }) {
-  const {stdout} = useStdout();
+  const {rows} = useWindowSize();
   const [fonts, setFonts] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('Reading fonts available to Typst…');
-  const visibleLimit = Math.max(4, Math.min(8, (stdout.rows || 24) - 14));
+  const visibleLimit = Math.max(4, Math.min(8, (rows || 24) - 14));
 
   useEffect(() => {
     let active = true;

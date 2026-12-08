@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import {AvailableUpdate, UpdateStatus, checkForUpdate, currentVersion, installPortableUpdate} from '../services/update.js';
+import {AvailableUpdate, UpdateStatus, activatePortableUpdate, checkForUpdate, currentVersion, installPortableUpdate} from '../services/update.js';
 
 export function UpdateScreen({onBack}: {onBack: () => void}) {
   const [status, setStatus] = useState<UpdateStatus>();
@@ -32,8 +32,9 @@ export function UpdateScreen({onBack}: {onBack: () => void}) {
     setBusy(true);
     try {
       const launcher = await installPortableUpdate(update, setMessage);
+      await activatePortableUpdate(update.version);
       setInstalledPath(launcher);
-      setMessage('The new version is installed beside this one. Restart with the path below.');
+      setMessage(`Loddi v${update.version} is active. Exit and run loddi again.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }

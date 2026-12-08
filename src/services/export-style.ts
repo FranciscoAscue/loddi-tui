@@ -1,17 +1,26 @@
-export type ExportStyle = 'literary' | 'academic';
+import {mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {z} from 'zod';
+import {dataDirectory} from './user-paths.js';
+
+export type ExportStyle = string;
 
 export function isExportStyle(value: string): value is ExportStyle {
   return value === 'literary' || value === 'academic';
 }
 
-export const exportStyles: Record<ExportStyle, {
+interface ExportProfile {
   label: string;
   description: string;
   metadata: Record<string, unknown>;
   typstHeader: string;
   epubCss: string;
-}> = {
+  numberedSections?: boolean | undefined;
+}
+
+export const exportStyles: Record<'literary' | 'academic', ExportProfile> = {
   literary: {
+    numberedSections: false,
     label: 'Literary book',
     description: 'A5 pages, indented prose, unnumbered headings',
     metadata: {
@@ -45,3 +54,37 @@ figure, img { max-width: 100%; }
 `,
   },
 };
+
+const moduleSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
+  label: z.string().trim().min(1).max(64),
+  description: z.string().max(160),
+  metadata: z.partialRecord(z.enum(['papersize', 'fontsize', 'linestretch', 'page-numbering', 'margin']),
+    z.union([z.string(), z.number(), z.record(z.string(), z.string())])),
+  typstHeader: z.string().max(50000),
+  epubCss: z.string().max(50000),
+  numberedSections: z.boolean().optional(),
+});
+
+const stylesDirectory = () => path.join(dataDirectory(), 'styles');
+
+export async function installExportStyle(file: string): Promise<string> {
+  const module = moduleSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+  if (isExportStyle(module.id)) throw new Error('Choose an ID other than literary or academic.');
+  await mkdir(stylesDirectory(), {recursive: true});
+  await writeFile(path.join(stylesDirectory(), module.id + '.json'), JSON.stringify(module, null, 2), {flag: 'wx'});
+  return module.id;
+}
+
+export async function listExportStyles(): Promise<Array<[string, ExportProfile]>> {
+  const names = await readdir(stylesDirectory()).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const modules = await Promise.all(names.filter(name => /^[a-z][a-z0-9-]{0,47}\.json$/.test(name)).sort().map(async name => {
+    const module = moduleSchema.parse(JSON.parse(await readFile(path.join(stylesDirectory(), name), 'utf8')));
+    if (name !== module.id + '.json' || isExportStyle(module.id)) throw new Error('Invalid style module filename: ' + name);
+    return [module.id, module] as [string, ExportProfile];
+  }));
+  return [...Object.entries(exportStyles), ...modules];
+}

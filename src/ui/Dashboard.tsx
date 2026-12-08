@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import path from 'node:path';
-import {Box, Text, useInput, useStdout} from 'ink';
+import {Box, Text, useInput, useWindowSize} from 'ink';
 import TextInput from 'ink-text-input';
 import {filterDocuments, getListWindow} from '../domain/launcher.js';
 import {BookProject, addChapter, addSection, ensureCover, moveContentItem, removeContentItem, renameContentItem} from '../services/project.js';
@@ -43,7 +43,7 @@ export function Dashboard({
   onQuit: () => void;
   active?: boolean;
 }) {
-  const {stdout} = useStdout();
+  const {columns, rows} = useWindowSize();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const [createMode, setCreateMode] = useState<CreateMode>();
@@ -52,8 +52,8 @@ export function Dashboard({
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDelete>();
   const [renameTarget, setRenameTarget] = useState<DocumentEntry>();
   const [renameTitle, setRenameTitle] = useState('');
-  const panelWidth = Math.min(76, Math.max(44, (stdout?.columns ?? 80) - 6));
-  const screenHeight = Math.max(18, (stdout?.rows ?? 24) - 1);
+  const panelWidth = Math.max(1, Math.min(76, columns - 6));
+  const screenHeight = Math.max(1, rows - 1);
 
   const entries: DocumentEntry[] = [
     {kind: 'cover', path: project.book.cover.document, label: 'Cover'},
@@ -82,7 +82,7 @@ export function Dashboard({
   const selectedIndex = Math.min(selected, Math.max(0, results.length - 1));
   const visibleLimit = commandMode
     ? Math.max(4, Math.min(8, screenHeight - 8))
-    : Math.max(3, Math.min(4, screenHeight - 18));
+    : Math.max(1, screenHeight - 18);
   const {start: windowStart, end: windowEnd} = getListWindow(results.length, selectedIndex, visibleLimit);
   const visibleResults = results.slice(windowStart, windowStart + visibleLimit);
 

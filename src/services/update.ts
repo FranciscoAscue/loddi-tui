@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
-import {createReadStream, createWriteStream, readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {createReadStream, createWriteStream, lstatSync, readFileSync} from 'node:fs';
 import {access, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {Readable, Transform} from 'node:stream';
@@ -13,6 +14,44 @@ const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024;
 
 export const currentVersion: string = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+
+export async function activatePortableUpdate(version: string): Promise<void> {
+  const directory = dataDirectory();
+  await mkdir(directory, {recursive: true});
+  const staging = await mkdtemp(path.join(directory, '.activate-'));
+  try {
+    const pointer = path.join(staging, 'active-version');
+    await writeFile(pointer, version, 'utf8');
+    await rename(pointer, path.join(directory, 'active-version'));
+  } finally {
+    await rm(staging, {recursive: true, force: true});
+  }
+}
+
+export function runActivePortable(args: string[]): number | undefined {
+  const directory = dataDirectory();
+  let runtime: string;
+  let cli: string;
+  try {
+    const version = readFileSync(path.join(directory, 'active-version'), 'utf8').trim();
+    if (compareVersions(version, currentVersion) <= 0) return undefined;
+    const archive = portableAssetName(version);
+    if (!archive) return undefined;
+    const bundle = path.join(directory, 'versions', archive.slice(0, -'.tar.gz'.length));
+    runtime = path.join(bundle, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node');
+    cli = path.join(bundle, 'app', 'dist', 'cli.js');
+    const manifest = JSON.parse(readFileSync(path.join(bundle, 'app', 'package.json'), 'utf8'));
+    if (manifest.version !== version || !lstatSync(cli).isFile()) return undefined;
+  } catch {
+    return undefined;
+  }
+  const result = spawnSync(runtime, [cli, ...args], {stdio: 'inherit', windowsHide: true});
+  if (result.error) {
+    process.stderr.write(`Could not launch the active Loddi version: ${result.error.message}\n`);
+    return undefined;
+  }
+  return result.status ?? 1;
+}
 
 export interface UpdateAsset {
   name: string;

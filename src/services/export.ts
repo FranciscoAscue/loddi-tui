@@ -6,7 +6,7 @@ import {BookProject} from './project.js';
 import {resolveTool} from './tools.js';
 import {checkProject} from './check.js';
 import YAML from 'yaml';
-import {exportStyles, type ExportStyle} from './export-style.js';
+import {listExportStyles, type ExportStyle} from './export-style.js';
 
 export type ExportFormat = 'epub' | 'pdf';
 export type ExportOptions = {style?: ExportStyle};
@@ -52,7 +52,8 @@ export async function exportBook(
   options: ExportOptions = {},
 ): Promise<string> {
   const style = options.style;
-  const profile = style ? exportStyles[style] : undefined;
+  const profile = style ? new Map(await listExportStyles()).get(style) : undefined;
+  if (style && !profile) throw new Error('Unknown export style: ' + style);
   const pdfEngine = project.book.output.pdfEngine || 'typst';
   if (profile && format === 'pdf' && pdfEngine !== 'typst') {
     throw new Error('Styled PDF export requires output.pdfEngine: typst in book.yaml.');
@@ -84,7 +85,7 @@ export async function exportBook(
   const outputPath = path.join(outputDirectory, filename);
   const staging = await mkdtemp(path.join(outputDirectory, '.loddi-export-'));
   try {
-    await renderBook(project, format, documents, pandoc, staging, filename, pdfEngine, style, onProgress);
+    await renderBook(project, format, documents, pandoc, staging, filename, pdfEngine, profile, onProgress);
     await rename(path.join(staging, filename), outputPath);
   } finally {
     await rm(staging, {recursive: true, force: true});
@@ -95,10 +96,9 @@ export async function exportBook(
 
 async function renderBook(
   project: BookProject, format: ExportFormat, documents: string[], pandoc: string,
-  staging: string, filename: string, pdfEngine: string, style: ExportStyle | undefined,
+  staging: string, filename: string, pdfEngine: string, profile: Awaited<ReturnType<typeof listExportStyles>>[number][1] | undefined,
   onProgress: (message: string) => void,
 ): Promise<void> {
-  const profile = style ? exportStyles[style] : undefined;
   let inputs = documents;
   if (format === 'epub') {
     const separator = path.join(staging, 'page-break-epub.md');
@@ -133,8 +133,9 @@ async function renderBook(
     args.push('--metadata-file', styleMetadata);
   }
   for (const author of project.book.author) args.push('--metadata', `author=${author}`);
+  if (project.book.subtitle) args.push('--metadata', `subtitle=${project.book.subtitle}`);
   if (project.book.output.tableOfContents && format === 'epub') args.push('--table-of-contents', '--split-level', '1');
-  if (style !== 'literary' && project.book.output.numberedSections) args.push('--number-sections');
+  if (profile?.numberedSections !== false && project.book.output.numberedSections) args.push('--number-sections');
   if (format === 'epub' && profile) {
     const css = path.join(staging, 'export-style.css');
     await writeFile(css, profile.epubCss, 'utf8');

@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Box, useApp, useStdout} from 'ink';
+import {Box, useApp, useWindowSize} from 'ink';
 import {BookProject} from '../services/project.js';
 import {Dashboard} from './Dashboard.js';
 import {Editor} from './Editor.js';
@@ -12,6 +12,7 @@ import {HelpScreen} from './HelpScreen.js';
 import {FontsScreen} from './FontsScreen.js';
 import {ReferencesScreen} from './ReferencesScreen.js';
 import {UpdateScreen} from './UpdateScreen.js';
+import {BookSettings} from './BookSettings.js';
 import {startupUpdateNotice} from '../services/update.js';
 
 type Modal =
@@ -21,11 +22,11 @@ type Modal =
   | {kind: 'fonts'}
   | {kind: 'references'}
   | {kind: 'update'}
-  | {kind: 'help'};
+  | {kind: 'help' | 'settings'};
 
 export function App({project}: {project: BookProject}) {
   const {exit} = useApp();
-  const {stdout} = useStdout();
+  const {columns} = useWindowSize();
   const [openDocument, setOpenDocument] = useState<string>();
   const [modal, setModal] = useState<Modal>();
   const [, setRevision] = useState(0);
@@ -42,6 +43,7 @@ export function App({project}: {project: BookProject}) {
   }, []);
   const commands = useMemo<SlashCommand[]>(() => [
     {value: '/export', description: 'Open export options'},
+    {value: '/settings', description: 'Edit book title, subtitle, authors and language'},
     {value: '/export pdf', description: 'Choose a PDF book style'},
     {value: '/export epub', description: 'Choose an EPUB book style'},
     {value: '/install pandoc', description: 'Install or update Pandoc'},
@@ -82,10 +84,11 @@ export function App({project}: {project: BookProject}) {
       setModal({kind: 'update'});
     }
     else if (command === '/help') setModal({kind: 'help'});
+    else if (command === '/settings') setModal({kind: 'settings'});
     else if (command === '/quit') exit();
   }
 
-  const width = stdout.columns || 80;
+  const width = columns || 80;
   return (
     <Box flexDirection="column">
       {!modal && (
@@ -149,6 +152,9 @@ export function App({project}: {project: BookProject}) {
         <Overlay width={width}>
           <HelpScreen onBack={() => setModal(undefined)} />
         </Overlay>
+      )}
+      {modal?.kind === 'settings' && (
+        <Overlay width={width}><BookSettings project={project} onBack={() => setModal(undefined)} /></Overlay>
       )}
       {modal?.kind === 'update' && (
         <Overlay width={width}>

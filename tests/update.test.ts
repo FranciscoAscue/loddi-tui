@@ -1,10 +1,10 @@
 import {createHash} from 'node:crypto';
-import {mkdtemp, mkdir, readFile, writeFile, rm} from 'node:fs/promises';
+import {copyFile, mkdtemp, mkdir, readFile, writeFile, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
 import * as tar from 'tar';
-import {checkForUpdate, compareVersions, currentVersion, installPortableUpdate, portableAssetName, startupUpdateNotice} from '../src/services/update.js';
+import {activatePortableUpdate, checkForUpdate, compareVersions, currentVersion, installPortableUpdate, portableAssetName, runActivePortable, startupUpdateNotice} from '../src/services/update.js';
 
 const temporary: string[] = [];
 const previousHome = process.env['LODDI_HOME'];
@@ -88,5 +88,11 @@ describe('updates', () => {
     expect(launcher).toContain(path.join('versions', folder));
     expect(await readFile(path.join(path.dirname(launcher), 'app', 'package.json'), 'utf8')).toContain(version);
     expect(await installPortableUpdate(update, () => {}, fetcher)).toBe(launcher);
+    const installedRoot = path.dirname(launcher);
+    await copyFile(process.execPath, path.join(installedRoot, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'));
+    await writeFile(path.join(installedRoot, 'app', 'dist', 'cli.js'), 'process.exit(process.argv[2] === "test argument" ? 7 : 1);');
+    expect(runActivePortable(['test argument'])).toBeUndefined();
+    await activatePortableUpdate(version);
+    expect(runActivePortable(['test argument'])).toBe(7);
   });
 });

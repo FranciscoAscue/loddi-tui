@@ -53,7 +53,7 @@ The Linux archive is built on a glibc-based runner and is not claimed to support
 
 Run `loddi update --check` to look for a newer release, or `loddi update` to check and ask before downloading. For non-interactive scripts, use `loddi update --yes` to explicitly authorize installation. In the TUI, `/update` opens the same check. At startup, Loddi checks in the background (using a 24-hour cache) and, if a newer release is found, shows `loddi update` and `/update` as a non-blocking suggestion. Nothing is downloaded automatically. Set `LODDI_NO_UPDATE_CHECK=1` to disable the startup check and notice.
 
-An update is installed **beside** the current version under the Loddi user-data directory (`LODDI_HOME/versions` if `LODDI_HOME` is set). The command prints the exact launcher path for the new version. Restart by using that path; the old installation and all manuscript folders remain unchanged. Loddi requires the release asset's SHA-256 digest and refuses an archive for the wrong operating system or architecture. The updater offers a newer release when one is published.
+The updater verifies the release's SHA-256 digest and installs the portable copy under the Loddi user-data directory (`LODDI_HOME/versions` if set). Builds with automatic activation start the new version the next time you run `loddi`. If your updater prints only a launcher path, use that path or reinstall Loddi through your original installation method to update the command on your PATH.
 
 ## Why not one executable yet?
 

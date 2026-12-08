@@ -132,6 +132,20 @@ export interface MarkdownBlock {
   editColumn: number;
 }
 
+export function findProseParagraph(buffer: EditorBuffer): MarkdownBlock | undefined {
+  const {lines, cursor} = buffer;
+  const kinds = classifyMarkdownLines(lines);
+  const isProse = (row: number) => kinds[row] === 'plain'
+    && Boolean(lines[row]?.trim()) && !/^(?: {4}|\t|\s*(?:---+|===+|\*\*\*+|___+|<|\[.+\]:))/u.test(lines[row]!);
+  if (!isProse(cursor.row)) return undefined;
+  let startRow = cursor.row;
+  let endRow = cursor.row;
+  while (isProse(startRow - 1)) startRow--;
+  while (isProse(endRow + 1)) endRow++;
+  return {kind: 'line', label: 'Prose paragraph', startRow, endRow, startColumn: 0,
+    endColumn: lines[endRow]!.length, editRow: startRow, editColumn: 0};
+}
+
 export function findMarkdownBlock(buffer: EditorBuffer): MarkdownBlock | undefined {
   const {lines, cursor} = buffer;
   for (let row = 0; row <= cursor.row; row += 1) {

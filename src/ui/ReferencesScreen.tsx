@@ -2,7 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {readFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {Box, Text, useInput, useStdout} from 'ink';
+import {Box, Text, useInput, useWindowSize} from 'ink';
 import TextInput from 'ink-text-input';
 import {getListWindow} from '../domain/launcher.js';
 import {
@@ -19,7 +19,7 @@ import {Prompt} from './Prompt.js';
 type Mode = 'list' | 'import' | 'detail' | 'edit' | 'confirmDelete';
 
 export function ReferencesScreen({project, onBack, onBibChanged}: {project: BookProject; onBack: () => void; onBibChanged?: () => void}) {
-  const {stdout} = useStdout();
+  const {rows} = useWindowSize();
   const [source, setSource] = useState<string>();
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<Mode>('list');
@@ -29,7 +29,7 @@ export function ReferencesScreen({project, onBack, onBibChanged}: {project: Book
   const [message, setMessage] = useState('Loading bibliography…');
   const [busy, setBusy] = useState(true);
   const [selected, setSelected] = useState(0);
-  const visibleLimit = Math.max(4, Math.min(10, (stdout.rows || 24) - 14));
+  const visibleLimit = Math.max(4, Math.min(10, (rows || 24) - 14));
   const bibliography = useMemo(() => parseBibtex(source ?? ''), [source]);
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();

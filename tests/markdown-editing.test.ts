@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {createBuffer, serializeBuffer} from '../src/domain/editor-buffer.js';
-import {classifyMarkdownLines, fencedLanguagesForLines, findMarkdownBlock, focusMarkdownBlock, highlightMarkdownLine, insertTemplate, removeMarkdownBlock} from '../src/domain/markdown-editing.js';
+import {classifyMarkdownLines, fencedLanguagesForLines, findMarkdownBlock, findProseParagraph, focusMarkdownBlock, highlightMarkdownLine, insertTemplate, removeMarkdownBlock} from '../src/domain/markdown-editing.js';
 
 describe('Markdown editor helpers', () => {
   it.each([
@@ -102,4 +102,9 @@ describe('Markdown editor helpers', () => {
     const image = {...createBuffer('See ![alt](figure.png) here'), cursor: {row: 0, column: 8}};
     expect(serializeBuffer(removeMarkdownBlock(image, findMarkdownBlock(image)!))).toBe('See  here');
   });
+});
+it('selects only the prose paragraph at the cursor', () => {
+  const buffer = createBuffer('# Heading\nFirst line.\nSecond line.\n\n```js\nx();\n```');
+  expect(findProseParagraph({...buffer, cursor: {row: 2, column: 1}})).toMatchObject({startRow: 1, endRow: 2});
+  expect(findProseParagraph({...buffer, cursor: {row: 5, column: 1}})).toBeUndefined();
 });
