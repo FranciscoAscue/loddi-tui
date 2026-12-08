@@ -76,29 +76,35 @@ export async function checkForUpdate(fetcher: typeof fetch = fetch, timeoutMs = 
   const expected = portableAssetName(version);
   const match = release.assets?.find(asset => asset.name === expected);
   const asset = match?.browser_download_url && match.name && typeof match.size === 'number'
+    && Number.isSafeInteger(match.size) && match.size > 0 && match.size <= MAX_ARCHIVE_BYTES
     && match.digest && /^sha256:[a-f0-9]{64}$/i.test(match.digest) && assetUrlIsTrusted(match.browser_download_url)
     ? {name: match.name, url: match.browser_download_url, size: match.size, ...(match.digest ? {digest: match.digest} : {})}
     : undefined;
   return {kind: 'available', version, ...(asset ? {asset} : {})};
 }
 
-export async function startupUpdateNotice(): Promise<string | undefined> {
+export async function startupUpdateNotice(fetcher: typeof fetch = fetch, now = Date.now()): Promise<string | undefined> {
   if (process.env['LODDI_NO_UPDATE_CHECK'] === '1') return undefined;
   const cache = path.join(dataDirectory(), 'update-check.json');
+  const notice = (version: string, installable: boolean) => installable
+    ? `Update v${version} available · run loddi update`
+    : `Loddi v${version} released · no verified archive for this platform`;
   try {
-    const saved = JSON.parse(await readFile(cache, 'utf8')) as {checkedAt?: number; version?: string};
-    if (typeof saved.checkedAt === 'number' && Date.now() - saved.checkedAt < CACHE_AGE_MS) {
-      return saved.version && compareVersions(saved.version, currentVersion) > 0
-        ? `Update v${saved.version} available · /update`
-        : undefined;
+    const saved = JSON.parse(await readFile(cache, 'utf8')) as {checkedAt?: number; version?: string; installable?: boolean};
+    if (typeof saved.checkedAt === 'number' && saved.checkedAt <= now && now - saved.checkedAt < CACHE_AGE_MS) {
+      if (!saved.version || compareVersions(saved.version, currentVersion) <= 0) return undefined;
+      if (typeof saved.installable === 'boolean') return notice(saved.version, saved.installable);
     }
   } catch { /* A missing or invalid cache should never interrupt writing. */ }
   try {
-    const status = await checkForUpdate(fetch, 3500);
+    const status = await checkForUpdate(fetcher, 3500);
     const version = status.kind === 'available' ? status.version : undefined;
-    await mkdir(path.dirname(cache), {recursive: true});
-    await writeFile(cache, JSON.stringify({checkedAt: Date.now(), version}), 'utf8');
-    return version ? `Update v${version} available · /update` : undefined;
+    const installable = status.kind === 'available' && Boolean(status.asset);
+    try {
+      await mkdir(path.dirname(cache), {recursive: true});
+      await writeFile(cache, JSON.stringify({checkedAt: now, version, installable}), 'utf8');
+    } catch { /* The release notice still works without a writable cache. */ }
+    return version ? notice(version, installable) : undefined;
   } catch {
     return undefined;
   }

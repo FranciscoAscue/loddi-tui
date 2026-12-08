@@ -31,7 +31,7 @@
       <h1>Write the book.<br><em>Keep the words.</em></h1>
       <p class="lede">Write Markdown in the terminal. Open one file or organize a book, manage BibTeX citations, use optional Codex assistance, and export EPUB or PDF.</p>
       <div class="actions">
-        <a class="button primary" href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0">Download v0.1.0 ↗</a>
+        <a class="button primary" href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0">Download v0.2.0 ↗</a>
         <a class="button secondary" href="documentation.html">Read the docs</a>
       </div>
       <p class="shortcut-tease">Press <kbd>/</kbd> to navigate this site <span>·</span> <kbd>?</kbd> for keyboard shortcuts</p>
@@ -48,7 +48,7 @@
     </section>
     <section id="install" class="install-band shell" aria-labelledby="install-title">
       <div class="section-heading"><span class="eyebrow">INSTALL FROM GITHUB</span><h2 id="install-title">Copy the command for your system.</h2></div>
-      <p><a href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0">Portable downloads</a> bundle Node.js for Linux x64/ARM64, macOS Intel/Apple Silicon, and Windows x64. Choose your system's <code>.tar.gz</code> and verify its <code>.sha256</code>. The source-install commands below require Node.js 22.20+ and npm; the npm registry package is not published yet.</p>
+      <p><a href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0">Portable downloads</a> bundle Node.js for Linux x64/ARM64, macOS Intel/Apple Silicon, and Windows x64. Choose your system's <code>.tar.gz</code> and verify its <code>.sha256</code>. The source-install commands below require Node.js 22.20+ and npm; the npm registry package is not published yet.</p>
       <div class="install-grid">
         <div><h3>Linux / macOS</h3><p>Read the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/scripts/install.sh">installer</a> first. It builds the package and installs it globally without sudo.</p><pre><code>curl -fsSL https://raw.githubusercontent.com/FranciscoAscue/loddi-tui/master/scripts/install.sh | bash
 loddi --version</code></pre></div>
@@ -56,7 +56,7 @@ loddi --version</code></pre></div>
 cd loddi-tui
 npm ci
 npm pack --ignore-scripts
-npm install --global .\loddi-tui-0.1.0.tgz
+npm install --global .\loddi-tui-0.2.0.tgz
 loddi --version</code></pre></div>
       </div>
       <p class="install-note">The tarball filename changes with the package version. Use the filename printed by <code>npm pack</code>. For portable archives and troubleshooting, open the <a href="documentation.html#install">installation guide</a>.</p>
@@ -64,12 +64,12 @@ loddi --version</code></pre></div>
     <section class="features shell" aria-labelledby="features-title">
       <div class="section-heading"><span class="eyebrow">AVAILABLE NOW</span><h2 id="features-title">From Markdown to manuscript.</h2></div>
       <div class="feature-grid">
-        <article><span class="feature-number">01 / WRITE</span><h3>Edit plain Markdown</h3><p>Open any <code>.md</code> file. The editor highlights Markdown and fenced code, and inserts code, Mermaid, math or images from one menu.</p></article>
+        <article><span class="feature-number">01 / WRITE</span><h3>Edit plain Markdown</h3><p>Open any <code>.md</code> file. Long lines wrap on screen; the editor highlights Markdown and fenced code, and inserts code, Mermaid, math or images from one menu.</p></article>
         <article><span class="feature-number">02 / ORGANIZE</span><h3>Keep the book in order</h3><p>Create cover, sections and chapters. Search long manuscripts, reorder documents and regenerate <code>SUMMARY.md</code>. Unstructured Markdown keeps its filename.</p></article>
         <article><span class="feature-number">03 / CITE</span><h3>Use your bibliography</h3><p>Import BibTeX from Zotero, edit references and insert one or several citations without leaving the editor.</p></article>
         <article><span class="feature-number">04 / CODEX</span><h3>Ask for a draft</h3><p>The optional <a href="documentation.html#codex">Codex assistant</a> can insert Markdown, edit a block or answer in chat. Review its proposal before applying it.</p></article>
-        <article><span class="feature-number">05 / EXPORT</span><h3>Build EPUB or PDF</h3><p>Install Pandoc and Typst only when needed. Use <code>/fonts</code> to choose PDF typography and <code>/review</code> to check the manuscript.</p></article>
-        <article><span class="feature-number">06 / UPDATE</span><h3>Stay in control</h3><p>Loddi checks for portable releases and asks before installing an update. Source files stay in your own folder.</p></article>
+        <article><span class="feature-number">05 / EXPORT</span><h3>Build EPUB or PDF</h3><p>Choose a literary or academic layout. Install Pandoc and Typst only when needed; use <code>/review</code> before export.</p></article>
+        <article><span class="feature-number">06 / UPDATE</span><h3>Stay in control</h3><p>Loddi suggests <code>loddi update</code> when a newer portable release exists. Installation still needs your confirmation.</p></article>
       </div>
     </section>
     <section class="commands-band shell" aria-labelledby="commands-title">

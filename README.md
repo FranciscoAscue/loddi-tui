@@ -12,12 +12,12 @@ Loddi is a cross-platform terminal publishing environment for writing books in M
 - cover, chapter, section, image, and bibliography structure;
 - automatically generated `SUMMARY.md`;
 - centered manuscript search and command launcher;
-- single-pane Markdown source editor with Markdown and language-aware code highlights, plus quick insertion of headings, code, diagrams, math, images, and citations;
+- single-pane Markdown source editor with soft-wrapped lines, Markdown and language-aware code highlights, plus quick insertion of headings, code, diagrams, math, images, and citations;
 - optional Codex assistant in the editor palette for insert, block edit, and chat, with a proposal preview before applying;
 - project checks and optional dependency detection;
-- EPUB and PDF export pipeline;
+- EPUB and PDF export with literary and academic book styles;
 - user-local, on-demand Pandoc and Typst installation;
-- startup release check with an installation confirmation, plus `loddi update` and `/update` for verified side-by-side portable updates;
+- startup release check with a non-blocking `loddi update` suggestion, plus `/update` for a confirmed, verified side-by-side portable update;
 - inline slash commands and modal operational screens;
 - publication page boundaries for cover, contents, front matter, and chapters;
 - multilingual Unicode manuscripts and system-font selection for Typst PDF export;
@@ -40,7 +40,7 @@ Source installation requires Node.js 22.20 or newer; portable archives bundle it
 
 See [Installation](docs/INSTALL.md) for platform-specific instructions, update, and uninstall steps.
 
-For a Node-free destination machine, download the matching `.tar.gz` from [Loddi v0.1.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0). The [portable archive guide](docs/PORTABLE.md) covers checksums and extraction. The Linux x64/ARM64, macOS Intel/Apple Silicon, and Windows x64 archives passed their platform smoke tests.
+For a Node-free destination machine, download the matching `.tar.gz` from [Loddi v0.2.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0). The [portable archive guide](docs/PORTABLE.md) covers checksums and extraction. The Linux x64/ARM64, macOS Intel/Apple Silicon, and Windows x64 archives passed their platform smoke tests.
 
 Until the npm registry release, Linux and macOS users can inspect and run [`scripts/install.sh`](scripts/install.sh) with:
 
@@ -48,7 +48,7 @@ Until the npm registry release, Linux and macOS users can inspect and run [`scri
 curl -fsSL https://raw.githubusercontent.com/FranciscoAscue/loddi-tui/master/scripts/install.sh | bash
 ```
 
-On Windows PowerShell, clone the repository, run `npm ci`, create a tarball with `npm pack --ignore-scripts`, and install that tarball with `npm install --global .\loddi-tui-0.1.0.tgz`. Both routes require Node.js 22.20+ and npm; the shell route also requires curl and tar, and the Windows route requires Git. Review remote scripts before running them.
+On Windows PowerShell, clone the repository, run `npm ci`, create a tarball with `npm pack --ignore-scripts`, and install that tarball with `npm install --global .\loddi-tui-0.2.0.tgz`. Both routes require Node.js 22.20+ and npm; the shell route also requires curl and tar, and the Windows route requires Git. Review remote scripts before running them.
 
 ## Development
 
@@ -123,7 +123,13 @@ loddi tools install pandoc
 loddi tools install typst
 loddi export epub ./my-book
 loddi export pdf ./my-book
+loddi export epub ./my-book --style literary
+loddi export pdf ./my-book --style academic
 ```
+
+The export screen lets you select a literary or academic style and PDF or EPUB format before building. Styled PDFs use Typst. The literary style uses compact A5 pages and indented prose. The academic style uses A4 pages, numbered sections when enabled in `book.yaml`, and numbered display equations. EPUB uses a matching stylesheet. EPUB 3 math is MathML and reader support varies. Explicit `--style` exports have a style suffix in the filename, so both editions can coexist. Omit `--style` in the CLI to keep the original layout and filename.
+
+When a newer GitHub Release exists, Loddi shows `loddi update` and `/update` on startup without interrupting the editor. The command checks and asks before installing a verified portable copy beside the current installation; it does not replace a source or npm installation.
 
 Managed tools are stored in user data, not in the project or system directories. Set `LODDI_HOME` to override the location.
 

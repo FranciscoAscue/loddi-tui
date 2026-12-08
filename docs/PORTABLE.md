@@ -14,13 +14,13 @@ This is a portable folder, **not a single binary**. Keep `loddi` or `loddi.cmd`,
 | macOS Apple Silicon | `macos-arm64.tar.gz` | `./loddi --help` |
 | Windows x64 | `windows-x64.tar.gz` | `.\loddi.cmd --help` in PowerShell |
 
-Download the archive matching your system from [Loddi v0.1.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0), together with its `.sha256` file. All five archives passed their platform smoke tests. GitHub's automatically generated source archive is not the portable application.
+Download the archive matching your system from [Loddi v0.2.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0), together with its `.sha256` file. All five archives passed their platform smoke tests. GitHub's automatically generated source archive is not the portable application.
 
 On Linux or macOS:
 
 ```bash
-tar -xzf loddi-v0.1.0-linux-x64.tar.gz   # use your platform's filename
-cd loddi-v0.1.0-linux-x64
+tar -xzf loddi-v0.2.0-linux-x64.tar.gz   # use your platform's filename
+cd loddi-v0.2.0-linux-x64
 ./loddi --version
 ./loddi init ./my-book --title "My book"
 ```
@@ -28,8 +28,8 @@ cd loddi-v0.1.0-linux-x64
 On Windows PowerShell, Windows includes `tar` for `.tar.gz` extraction:
 
 ```powershell
-tar -xf .\loddi-v0.1.0-windows-x64.tar.gz
-cd .\loddi-v0.1.0-windows-x64
+tar -xf .\loddi-v0.2.0-windows-x64.tar.gz
+cd .\loddi-v0.2.0-windows-x64
 .\loddi.cmd --version
 ```
 
@@ -51,9 +51,9 @@ The Linux archive is built on a glibc-based runner and is not claimed to support
 
 ## Updating later
 
-Run `loddi update --check` to look for a newer release, or `loddi update` to check and ask before downloading. For non-interactive scripts, use `loddi update --yes` to explicitly authorize installation. In the TUI, `/update` opens the same check. At startup, Loddi checks in the background (using a 24-hour cache) and, if a newer release is found, opens a confirmation panel before installing. Declining returns to the manuscript; nothing is downloaded automatically. Set `LODDI_NO_UPDATE_CHECK=1` to disable only the startup check and prompt.
+Run `loddi update --check` to look for a newer release, or `loddi update` to check and ask before downloading. For non-interactive scripts, use `loddi update --yes` to explicitly authorize installation. In the TUI, `/update` opens the same check. At startup, Loddi checks in the background (using a 24-hour cache) and, if a newer release is found, shows `loddi update` and `/update` as a non-blocking suggestion. Nothing is downloaded automatically. Set `LODDI_NO_UPDATE_CHECK=1` to disable the startup check and notice.
 
-An update is installed **beside** the current version under the Loddi user-data directory (`LODDI_HOME/versions` if `LODDI_HOME` is set). The command prints the exact launcher path for the new version. Restart by using that path; the old installation and all manuscript folders remain unchanged. Loddi requires the release asset's SHA-256 digest and refuses an archive for the wrong operating system or architecture. Version 0.1.0 reports itself as current; the updater will offer a later release when one is published.
+An update is installed **beside** the current version under the Loddi user-data directory (`LODDI_HOME/versions` if `LODDI_HOME` is set). The command prints the exact launcher path for the new version. Restart by using that path; the old installation and all manuscript folders remain unchanged. Loddi requires the release asset's SHA-256 digest and refuses an archive for the wrong operating system or architecture. The updater offers a newer release when one is published.
 
 ## Why not one executable yet?
 

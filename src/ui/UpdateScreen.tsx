@@ -1,14 +1,13 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {AvailableUpdate, UpdateStatus, checkForUpdate, currentVersion, installPortableUpdate} from '../services/update.js';
 
-export function UpdateScreen({onBack, promptOnAvailable = false}: {onBack: () => void; promptOnAvailable?: boolean}) {
+export function UpdateScreen({onBack}: {onBack: () => void}) {
   const [status, setStatus] = useState<UpdateStatus>();
   const [message, setMessage] = useState('Checking for releases…');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [installedPath, setInstalledPath] = useState<string>();
-  const prompted = useRef(false);
 
   async function refresh() {
     setBusy(true);
@@ -16,10 +15,6 @@ export function UpdateScreen({onBack, promptOnAvailable = false}: {onBack: () =>
     try {
       const result = await checkForUpdate();
       setStatus(result);
-      if (promptOnAvailable && !prompted.current && result.kind === 'available' && result.asset) {
-        prompted.current = true;
-        setConfirm(true);
-      }
       setMessage(result.kind === 'none' ? 'No Loddi release has been published yet.'
         : result.kind === 'current' ? 'You have the latest published version.'
           : result.kind === 'ahead' ? 'This build is newer than the latest published version.'
@@ -50,7 +45,6 @@ export function UpdateScreen({onBack, promptOnAvailable = false}: {onBack: () =>
       if (input.toLowerCase() === 'y' && status?.kind === 'available' && status.asset) void install(status);
       else if (input.toLowerCase() === 'n' || key.escape) {
         setConfirm(false);
-        if (promptOnAvailable) onBack();
       }
       return;
     }

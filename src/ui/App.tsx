@@ -20,7 +20,7 @@ type Modal =
   | {kind: 'review'}
   | {kind: 'fonts'}
   | {kind: 'references'}
-  | {kind: 'update'; automatic?: boolean}
+  | {kind: 'update'}
   | {kind: 'help'};
 
 export function App({project}: {project: BookProject}) {
@@ -33,27 +33,17 @@ export function App({project}: {project: BookProject}) {
   // editor's citation picker reloads without requiring a full page refresh.
   const [bibRevision, setBibRevision] = useState(0);
   const [updateNotice, setUpdateNotice] = useState<string>();
-  const [pendingUpdatePrompt, setPendingUpdatePrompt] = useState(false);
   useEffect(() => {
     let active = true;
     void startupUpdateNotice().then(notice => {
-      if (active) {
-        setUpdateNotice(notice);
-        if (notice) setPendingUpdatePrompt(true);
-      }
+      if (active) setUpdateNotice(notice);
     });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    if (pendingUpdatePrompt && !openDocument && !modal) {
-      setPendingUpdatePrompt(false);
-      setModal({kind: 'update', automatic: true});
-    }
-  }, [pendingUpdatePrompt, openDocument, modal]);
   const commands = useMemo<SlashCommand[]>(() => [
     {value: '/export', description: 'Open export options'},
-    {value: '/export pdf', description: 'Export PDF now'},
-    {value: '/export epub', description: 'Export EPUB now'},
+    {value: '/export pdf', description: 'Choose a PDF book style'},
+    {value: '/export epub', description: 'Choose an EPUB book style'},
     {value: '/install pandoc', description: 'Install or update Pandoc'},
     {value: '/install typst', description: 'Install or update Typst'},
     {value: '/dependencies', description: 'Inspect publishing tools'},
@@ -72,6 +62,7 @@ export function App({project}: {project: BookProject}) {
         project={project}
         relativePath={openDocument}
         bibRevision={bibRevision}
+        updateNotice={updateNotice}
         onClose={() => setOpenDocument(undefined)}
       />
     );
@@ -88,7 +79,6 @@ export function App({project}: {project: BookProject}) {
     else if (command === '/references') setModal({kind: 'references'});
     else if (command === '/review' || command === '/check') setModal({kind: 'review'});
     else if (command === '/update') {
-      setPendingUpdatePrompt(false);
       setModal({kind: 'update'});
     }
     else if (command === '/help') setModal({kind: 'help'});
@@ -162,7 +152,7 @@ export function App({project}: {project: BookProject}) {
       )}
       {modal?.kind === 'update' && (
         <Overlay width={width}>
-          <UpdateScreen onBack={() => setModal(undefined)} promptOnAvailable={modal.automatic === true} />
+          <UpdateScreen onBack={() => setModal(undefined)} />
         </Overlay>
       )}
     </Box>
@@ -171,5 +161,11 @@ export function App({project}: {project: BookProject}) {
 
 export function StandaloneEditor({project, relativePath}: {project: BookProject; relativePath: string}) {
   const {exit} = useApp();
-  return <Editor project={project} relativePath={relativePath} onClose={exit} />;
+  const [updateNotice, setUpdateNotice] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void startupUpdateNotice().then(notice => { if (active) setUpdateNotice(notice); });
+    return () => { active = false; };
+  }, []);
+  return <Editor project={project} relativePath={relativePath} updateNotice={updateNotice} onClose={exit} />;
 }

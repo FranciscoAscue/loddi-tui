@@ -1,3 +1,5 @@
+import {graphemeEndAt, graphemeStartBefore} from './editor-layout.js';
+
 export interface Cursor {
   row: number;
   column: number;
@@ -64,8 +66,9 @@ export function backspace(buffer: EditorBuffer): EditorBuffer {
   const lines = [...buffer.lines];
   if (column > 0) {
     const line = lines[row] ?? '';
-    lines[row] = line.slice(0, column - 1) + line.slice(column);
-    return {lines, cursor: {row, column: column - 1}};
+    const start = graphemeStartBefore(line, column);
+    lines[row] = line.slice(0, start) + line.slice(column);
+    return {lines, cursor: {row, column: start}};
   }
   if (row === 0) return buffer;
   const previous = lines[row - 1] ?? '';
@@ -79,7 +82,7 @@ export function deleteForward(buffer: EditorBuffer): EditorBuffer {
   const line = buffer.lines[row] ?? '';
   const lines = [...buffer.lines];
   if (column < line.length) {
-    lines[row] = line.slice(0, column) + line.slice(column + 1);
+    lines[row] = line.slice(0, column) + line.slice(graphemeEndAt(line, column));
     return {lines, cursor: {row, column}};
   }
   if (row === lines.length - 1) return buffer;
@@ -115,11 +118,11 @@ export function moveCursor(
 
   if (direction === 'left') {
     next = column > 0
-      ? {row, column: column - 1}
+      ? {row, column: graphemeStartBefore(line, column)}
       : row > 0 ? {row: row - 1, column: (buffer.lines[row - 1] ?? '').length} : next;
   } else if (direction === 'right') {
     next = column < line.length
-      ? {row, column: column + 1}
+      ? {row, column: graphemeEndAt(line, column)}
       : row < buffer.lines.length - 1 ? {row: row + 1, column: 0} : next;
   } else if (direction === 'up') {
     next = {row: row - 1, column};

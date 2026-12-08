@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Box, Text, useInput, useStdout} from 'ink';
+import {Box, Text, useInput, useStdout, useWindowSize} from 'ink';
 import {
   EditorBuffer,
   backspace,
@@ -12,11 +12,10 @@ import {
   insertNewline,
   insertText,
   moveCursor,
-  moveCursorByPage,
   serializeBuffer,
-  visibleStart,
 } from '../domain/editor-buffer.js';
 import {cursorFromMouse, parseMouseInput} from '../domain/editor-mouse.js';
+import {editorTab, graphemeEndAt, moveCursorVisual, visualViewport} from '../domain/editor-layout.js';
 import {applyAiEdit, blockText, validateAiEdit} from '../domain/ai-edit.js';
 import {askCodex, type AiMode} from '../services/codex.js';
 import {getCodexAuthStatus, loginCodexWithDevice, type CodexAuthStatus} from '../services/codex-auth.js';
@@ -42,44 +41,49 @@ const menuOptions = [
   {key: 'X', label: 'Delete block at cursor'},
 ];
 
-function HighlightedLine({line, kind, language, cursor}: {line: string; kind: HighlightKind; language?: string; cursor?: number}) {
+function HighlightedLine({line, start, end, kind, language, cursor}: {line: string; start: number; end: number; kind: HighlightKind; language?: string; cursor?: number}) {
   const fragments: React.ReactNode[] = [];
   let position = 0;
   let part = 0;
   function append(value: string, color?: string, bold?: boolean) {
     if (!value) return;
-    const from = position;
-    const to = from + value.length;
+    const from = Math.max(position, start);
+    const to = Math.min(position + value.length, end);
+    const visible = from < to ? value.slice(from - position, to - position) : '';
     const selected = cursor !== undefined && cursor >= from && cursor < to ? cursor - from : -1;
     const style = {...(color ? {color} : {}), ...(bold ? {bold} : {})};
-    if (selected < 0) fragments.push(<Text key={part++} {...style}>{value}</Text>);
+    const display = (text: string) => text.replaceAll('\t', editorTab);
+    if (selected < 0) fragments.push(<Text key={part++} {...style}>{display(visible)}</Text>);
     else {
-      if (selected > 0) fragments.push(<Text key={part++} {...style}>{value.slice(0, selected)}</Text>);
-      fragments.push(<Text key={part++} inverse>{value[selected]}</Text>);
-      if (selected + 1 < value.length) fragments.push(<Text key={part++} {...style}>{value.slice(selected + 1)}</Text>);
+      const selectedEnd = graphemeEndAt(line, cursor!) - from;
+      if (selected > 0) fragments.push(<Text key={part++} {...style}>{display(visible.slice(0, selected))}</Text>);
+      fragments.push(<Text key={part++} inverse>{display(visible.slice(selected, selectedEnd))}</Text>);
+      if (selectedEnd < visible.length) fragments.push(<Text key={part++} {...style}>{display(visible.slice(selectedEnd))}</Text>);
     }
-    position = to;
+    position += value.length;
   }
   for (const span of highlightMarkdownLine(line, kind, language)) append(span.text, span.color, span.bold);
-  if (cursor === line.length) fragments.push(<Text key={part++} inverse> </Text>);
+  if (cursor === line.length && end === line.length) fragments.push(<Text key={part++} inverse> </Text>);
   return <Text>{fragments}</Text>;
 }
 
-function SourceView({buffer, height}: {buffer: EditorBuffer; height: number}) {
-  const start = visibleStart(buffer, height);
-  const visible = buffer.lines.slice(start, start + height);
+export function SourceView({buffer, height, sourceWidth}: {buffer: EditorBuffer; height: number; sourceWidth: number}) {
+  const {rows, start} = visualViewport(buffer, sourceWidth, height);
+  const visible = rows.slice(start, start + height);
   const gutterWidth = String(buffer.lines.length).length;
   const kinds = classifyMarkdownLines(buffer.lines);
   const languages = fencedLanguagesForLines(buffer.lines);
   return (
     <Box flexDirection="column" overflow="hidden">
-      {visible.map((line, offset) => {
-        const row = start + offset;
-        const active = row === buffer.cursor.row;
+      {visible.map((visual, offset) => {
+        const row = visual.row;
+        const line = buffer.lines[row] ?? '';
+        const active = row === buffer.cursor.row && buffer.cursor.column >= visual.start
+          && (buffer.cursor.column < visual.end || rows[start + offset + 1]?.row !== row);
         return (
-          <Text key={row} wrap="truncate-end">
-            <Text dimColor>{String(row + 1).padStart(gutterWidth)} │ </Text>
-            <HighlightedLine line={line} kind={kinds[row] ?? 'plain'} {...(languages[row] ? {language: languages[row]} : {})} {...(active ? {cursor: buffer.cursor.column} : {})} />
+          <Text key={`${row}:${visual.start}`} wrap="truncate-end">
+            <Text dimColor>{visual.start === 0 ? String(row + 1).padStart(gutterWidth) : ' '.repeat(gutterWidth)} │ </Text>
+            <HighlightedLine line={line} start={visual.start} end={visual.end} kind={kinds[row] ?? 'plain'} {...(languages[row] ? {language: languages[row]} : {})} {...(active ? {cursor: buffer.cursor.column} : {})} />
           </Text>
         );
       })}
@@ -91,14 +95,17 @@ export function Editor({
   project,
   relativePath,
   bibRevision = 0,
+  updateNotice,
   onClose,
 }: {
   project: BookProject;
   relativePath: string;
   bibRevision?: number;
+  updateNotice?: string | undefined;
   onClose: () => void;
 }) {
   const {stdout} = useStdout();
+  const {columns, rows} = useWindowSize();
   const [buffer, setBuffer] = useState<EditorBuffer>(() => createBuffer(''));
   const [savedText, setSavedText] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -127,7 +134,8 @@ export function Editor({
   const authAbort = useRef<AbortController | undefined>(undefined);
   const contents = serializeBuffer(buffer);
   const dirty = contents !== savedText;
-  const height = Math.max(8, (stdout.rows || 24) - 6);
+  const height = Math.max(1, (rows || 24) - (updateNotice ? 7 : 6));
+  const sourceWidth = Math.max(2, (columns || 80) - 10 - String(buffer.lines.length).length);
   const citationMatches = useMemo(() => {
     const needle = citationSearch?.trim().toLocaleLowerCase() ?? '';
     return bibliography.filter(entry =>
@@ -308,8 +316,8 @@ export function Editor({
     const mouse = parseMouseInput(input);
     if (mouse || input.startsWith('[<')) {
       if (mouse && !aiOpen && !insertMenu && !confirmBlockDelete && search === undefined && citationSearch === undefined) {
-        if (mouse.kind === 'scroll') setBuffer(value => moveCursorByPage(value, mouse.direction, 4));
-        else setBuffer(value => cursorFromMouse(value, mouse.x, mouse.y, height) ?? value);
+        if (mouse.kind === 'scroll') setBuffer(value => moveCursorVisual(value, sourceWidth, mouse.direction, 4));
+        else setBuffer(value => cursorFromMouse(value, mouse.x, mouse.y, height, sourceWidth) ?? value);
       }
       return;
     }
@@ -412,12 +420,12 @@ export function Editor({
     setQuitArmed(false);
     if (key.leftArrow) setBuffer(value => moveCursor(value, key.ctrl ? 'wordLeft' : 'left'));
     else if (key.rightArrow) setBuffer(value => moveCursor(value, key.ctrl ? 'wordRight' : 'right'));
-    else if (key.upArrow) setBuffer(value => moveCursor(value, 'up'));
-    else if (key.downArrow) setBuffer(value => moveCursor(value, 'down'));
+    else if (key.upArrow) setBuffer(value => moveCursorVisual(value, sourceWidth, 'up'));
+    else if (key.downArrow) setBuffer(value => moveCursorVisual(value, sourceWidth, 'down'));
     else if (key.home) setBuffer(value => moveCursor(value, 'home'));
     else if (key.end) setBuffer(value => moveCursor(value, 'end'));
-    else if (key.pageUp) setBuffer(value => moveCursorByPage(value, 'up', height));
-    else if (key.pageDown) setBuffer(value => moveCursorByPage(value, 'down', height));
+    else if (key.pageUp) setBuffer(value => moveCursorVisual(value, sourceWidth, 'up', height - 1));
+    else if (key.pageDown) setBuffer(value => moveCursorVisual(value, sourceWidth, 'down', height - 1));
     else if (key.backspace) setBuffer(backspace);
     else if (key.delete) setBuffer(key.ctrl ? deleteWordForward : deleteForward);
     else if (key.tab) setBuffer(indentAtCursor);
@@ -565,17 +573,20 @@ export function Editor({
   return (
     <Box flexDirection="column" paddingX={1}>
       <Box paddingX={1} justifyContent="space-between">
-        <Text bold color="cyan">{relativePath} <Text color={dirty ? 'yellow' : 'green'}>{dirty ? '●' : '✓'}</Text></Text>
+        <Box minWidth={0} flexShrink={1}>
+          <Text wrap="truncate-middle" bold color="cyan">{relativePath} <Text color={dirty ? 'yellow' : 'green'}>{dirty ? '●' : '✓'}</Text></Text>
+        </Box>
         <Text dimColor>MARKDOWN</Text>
       </Box>
       <Box height={height + 3} flexDirection="column" borderStyle="round" borderColor="gray" paddingX={1} overflow="hidden">
-        <SourceView buffer={buffer} height={height} />
+        <SourceView buffer={buffer} height={height} sourceWidth={sourceWidth} />
       </Box>
       <Box justifyContent="space-between" paddingX={1}>
         <Text dimColor>Ln {buffer.cursor.row + 1}, Col {buffer.cursor.column + 1} · {wordCount} words</Text>
-        <Text dimColor>^S save · ^P insert · ^F find · ^I cite · ^Q back</Text>
+        {columns >= 76 && <Text dimColor>^S save · ^P insert · ^F find · ^I cite · ^Q back</Text>}
       </Box>
-      <Text dimColor>{status}</Text>
+      <Text dimColor wrap="truncate-end">{status}</Text>
+      {updateNotice && <Text color="yellow" wrap="truncate-start">{updateNotice}</Text>}
       {search !== undefined && (
         <Prompt label="Find" value={search} onChange={setSearch} onSubmit={submitSearch} />
       )}

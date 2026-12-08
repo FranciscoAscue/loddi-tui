@@ -1,6 +1,6 @@
 {
   "name": "loddi-tui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Terminal publishing environment for writing and exporting Markdown books — editor, bibliography manager, and one-command EPUB/PDF export",
   "keywords": [
     "markdown",

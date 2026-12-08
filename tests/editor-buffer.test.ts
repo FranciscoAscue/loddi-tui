@@ -16,6 +16,13 @@ import {
 } from '../src/domain/editor-buffer.js';
 
 describe('editor buffer', () => {
+  it('moves and deletes a complete emoji or combining character', () => {
+    const buffer = createBuffer('👩‍🔬e\u0301');
+    const next = moveCursor(buffer, 'right');
+    expect(next.cursor.column).toBe('👩‍🔬'.length);
+    expect(serializeBuffer(backspace(next))).toBe('e\u0301');
+    expect(serializeBuffer(deleteForward(next))).toBe('👩‍🔬');
+  });
   it('inserta texto y saltos de línea en la posición del cursor', () => {
     let buffer = createBuffer('hola');
     buffer = moveCursor(buffer, 'end');

@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
 import * as tar from 'tar';
-import {checkForUpdate, compareVersions, currentVersion, installPortableUpdate, portableAssetName} from '../src/services/update.js';
+import {checkForUpdate, compareVersions, currentVersion, installPortableUpdate, portableAssetName, startupUpdateNotice} from '../src/services/update.js';
 
 const temporary: string[] = [];
 const previousHome = process.env['LODDI_HOME'];
+const nextVersion = currentVersion.replace(/\d+$/, patch => String(Number(patch) + 1));
 afterEach(async () => {
   for (const directory of temporary.splice(0)) await rm(directory, {recursive: true, force: true});
   if (previousHome === undefined) delete process.env['LODDI_HOME'];
@@ -28,22 +29,41 @@ describe('updates', () => {
   });
 
   it('selects only the verified archive for this platform', async () => {
-    const name = portableAssetName('0.2.0');
+    const name = portableAssetName(nextVersion);
     expect(name).toBeTruthy();
     const fetcher = (async () => new Response(JSON.stringify({
-      tag_name: 'v0.2.0',
-      assets: [{name, size: 123, digest: `sha256:${'a'.repeat(64)}`, browser_download_url: `https://github.com/FranciscoAscue/loddi-tui/releases/download/v0.2.0/${name}`}],
+      tag_name: `v${nextVersion}`,
+      assets: [{name, size: 123, digest: `sha256:${'a'.repeat(64)}`, browser_download_url: `https://github.com/FranciscoAscue/loddi-tui/releases/download/v${nextVersion}/${name}`}],
     }), {status: 200})) as typeof fetch;
     const result = await checkForUpdate(fetcher);
     expect(result.kind).toBe('available');
     if (result.kind === 'available') expect(result.asset?.name).toBe(name);
   });
 
+  it('suggests the update command at startup and caches the release check', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'loddi-update-notice-'));
+    temporary.push(directory);
+    process.env['LODDI_HOME'] = directory;
+    let calls = 0;
+    const fetcher = (async () => {
+      calls += 1;
+      const name = portableAssetName(nextVersion);
+      return new Response(JSON.stringify({tag_name: `v${nextVersion}`, assets: [{name, size: 123,
+        digest: `sha256:${'a'.repeat(64)}`, browser_download_url: `https://github.com/FranciscoAscue/loddi-tui/releases/download/v${nextVersion}/${name}`,
+      }]}), {status: 200});
+    }) as typeof fetch;
+    expect(await startupUpdateNotice(fetcher, 1000)).toBe(`Update v${nextVersion} available · run loddi update`);
+    expect(await startupUpdateNotice(fetcher, 2000)).toBe(`Update v${nextVersion} available · run loddi update`);
+    expect(calls).toBe(1);
+    const noArchive = async () => new Response(JSON.stringify({tag_name: `v${nextVersion}`, assets: []}));
+    expect(await startupUpdateNotice(noArchive, 1000 + 86400000)).toContain('no verified archive');
+  });
+
   it('installs a verified portable release beside the current version', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'loddi-update-test-'));
     temporary.push(directory);
     process.env['LODDI_HOME'] = path.join(directory, 'loddi-home');
-    const version = '0.2.0';
+    const version = nextVersion;
     const name = portableAssetName(version);
     if (!name) throw new Error('This test needs a supported platform.');
     const folder = name.slice(0, -'.tar.gz'.length);
@@ -68,6 +88,5 @@ describe('updates', () => {
     expect(launcher).toContain(path.join('versions', folder));
     expect(await readFile(path.join(path.dirname(launcher), 'app', 'package.json'), 'utf8')).toContain(version);
     expect(await installPortableUpdate(update, () => {}, fetcher)).toBe(launcher);
-    expect(currentVersion).toBe('0.1.0');
   });
 });

@@ -1,12 +1,15 @@
-import {access, mkdir, stat, writeFile} from 'node:fs/promises';
+import {access, mkdir, mkdtemp, rename, rm, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {slugify, resolveInProject} from '../domain/paths.js';
 import {BookProject} from './project.js';
 import {resolveTool} from './tools.js';
 import {checkProject} from './check.js';
+import YAML from 'yaml';
+import {exportStyles, type ExportStyle} from './export-style.js';
 
 export type ExportFormat = 'epub' | 'pdf';
+export type ExportOptions = {style?: ExportStyle};
 
 async function exists(filePath: string): Promise<boolean> {
   try {
@@ -27,11 +30,11 @@ async function nonEmpty(filePath: string): Promise<boolean> {
 
 function run(executable: string, args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, {cwd, windowsHide: true});
+    const child = spawn(executable, args, {cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe']});
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += String(chunk); });
     child.once('error', reject);
-    child.once('exit', code => {
+    child.once('close', code => {
       if (code === 0) resolve();
       else reject(new Error(stderr.trim() || `Pandoc exited with code ${code ?? 'unknown'}.`));
     });
@@ -46,7 +49,14 @@ export async function exportBook(
   project: BookProject,
   format: ExportFormat,
   onProgress: (message: string) => void = () => {},
+  options: ExportOptions = {},
 ): Promise<string> {
+  const style = options.style;
+  const profile = style ? exportStyles[style] : undefined;
+  const pdfEngine = project.book.output.pdfEngine || 'typst';
+  if (profile && format === 'pdf' && pdfEngine !== 'typst') {
+    throw new Error('Styled PDF export requires output.pdfEngine: typst in book.yaml.');
+  }
   onProgress('Running publication preflight…');
   const diagnostics = await checkProject(project);
   const errors = diagnostics.filter(item => item.level === 'error');
@@ -70,18 +80,34 @@ export async function exportBook(
 
   const outputDirectory = resolveInProject(project.root, project.book.output.directory);
   await mkdir(outputDirectory, {recursive: true});
-  const cacheDirectory = resolveInProject(project.root, '.loddi/cache');
-  await mkdir(cacheDirectory, {recursive: true});
-  const outputPath = path.join(outputDirectory, `${slugify(project.book.title)}.${format}`);
+  const filename = `${slugify(project.book.title)}${style ? `-${style}` : ''}.${format}`;
+  const outputPath = path.join(outputDirectory, filename);
+  const staging = await mkdtemp(path.join(outputDirectory, '.loddi-export-'));
+  try {
+    await renderBook(project, format, documents, pandoc, staging, filename, pdfEngine, style, onProgress);
+    await rename(path.join(staging, filename), outputPath);
+  } finally {
+    await rm(staging, {recursive: true, force: true});
+  }
+  onProgress(`Created ${outputPath}`);
+  return outputPath;
+}
+
+async function renderBook(
+  project: BookProject, format: ExportFormat, documents: string[], pandoc: string,
+  staging: string, filename: string, pdfEngine: string, style: ExportStyle | undefined,
+  onProgress: (message: string) => void,
+): Promise<void> {
+  const profile = style ? exportStyles[style] : undefined;
   let inputs = documents;
   if (format === 'epub') {
-    const separator = path.join(cacheDirectory, 'page-break-epub.md');
+    const separator = path.join(staging, 'page-break-epub.md');
     await writeFile(separator, '```{=html}\n<div style="break-before: page; page-break-before: always"></div>\n```\n', 'utf8');
     inputs = intersperse(documents, separator);
   } else {
-    const typst = project.book.output.pdfEngine === 'typst';
-    const separator = path.join(cacheDirectory, 'page-break-pdf.md');
-    const contents = path.join(cacheDirectory, 'contents-pdf.md');
+    const typst = pdfEngine === 'typst';
+    const separator = path.join(staging, 'page-break-pdf.md');
+    const contents = path.join(staging, 'contents-pdf.md');
     await writeFile(separator, typst ? '```{=typst}\n#pagebreak()\n```\n' : '```{=latex}\n\\newpage\n```\n', 'utf8');
     await writeFile(contents, typst ? '```{=typst}\n#outline(title: [Contents], depth: 3)\n```\n' : '```{=latex}\n\\tableofcontents\n```\n', 'utf8');
     const coverIncluded = documents[0] === project.book.cover.document;
@@ -99,11 +125,21 @@ export async function exportBook(
     '--standalone',
     '--metadata', `title=${project.book.title}`,
     '--metadata', `lang=${project.book.language}`,
-    '--output', outputPath,
+    '--output', path.join(staging, filename),
   ];
+  if (profile && format === 'pdf') {
+    const styleMetadata = path.join(staging, 'export-style.yaml');
+    await writeFile(styleMetadata, YAML.stringify(profile.metadata), 'utf8');
+    args.push('--metadata-file', styleMetadata);
+  }
   for (const author of project.book.author) args.push('--metadata', `author=${author}`);
   if (project.book.output.tableOfContents && format === 'epub') args.push('--table-of-contents', '--split-level', '1');
-  if (project.book.output.numberedSections) args.push('--number-sections');
+  if (style !== 'literary' && project.book.output.numberedSections) args.push('--number-sections');
+  if (format === 'epub' && profile) {
+    const css = path.join(staging, 'export-style.css');
+    await writeFile(css, profile.epubCss, 'utf8');
+    args.push('--css', css);
+  }
 
   const bibliography = resolveInProject(project.root, project.book.bibliography);
   if (await nonEmpty(bibliography)) args.push('--bibliography', bibliography, '--citeproc');
@@ -118,20 +154,22 @@ export async function exportBook(
   }
 
   if (format === 'pdf') {
-    const configuredEngine = project.book.output.pdfEngine || 'typst';
-    let engine = configuredEngine;
-    if (configuredEngine === 'typst') {
+    let engine = pdfEngine;
+    if (pdfEngine === 'typst') {
       const typst = await resolveTool('typst');
       if (!typst) throw new Error('Typst is required for PDF export. Open Dependencies for installation instructions.');
       engine = typst;
       args.push('--to', 'typst');
+      if (profile) {
+        const header = path.join(staging, 'export-style.typ');
+        await writeFile(header, profile.typstHeader, 'utf8');
+        args.push('--include-in-header', header);
+      }
       if (project.book.output.mainFont) args.push('--variable', `mainfont=${project.book.output.mainFont}`);
     }
     args.push('--pdf-engine', engine);
   }
 
-  onProgress(`Exporting ${format.toUpperCase()}…`);
+  onProgress(profile ? `Exporting ${profile.label.toLowerCase()} as ${format.toUpperCase()}…` : `Exporting ${format.toUpperCase()}…`);
   await run(pandoc, args, project.root);
-  onProgress(`Created ${outputPath}`);
-  return outputPath;
 }

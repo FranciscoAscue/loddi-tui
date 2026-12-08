@@ -1,6 +1,5 @@
-import stringWidth from 'string-width';
 import type {EditorBuffer} from './editor-buffer.js';
-import {visibleStart} from './editor-buffer.js';
+import {columnOnVisualRow, visualViewport} from './editor-layout.js';
 
 export type MouseEvent =
   | {kind: 'click'; x: number; y: number}
@@ -19,31 +18,20 @@ export function parseMouseInput(input: string): MouseEvent | undefined {
   return undefined;
 }
 
-function columnAtDisplayCell(line: string, target: number): number {
-  let column = 0;
-  let cells = 0;
-  const segments = new Intl.Segmenter(undefined, {granularity: 'grapheme'}).segment(line);
-  for (const {segment} of segments) {
-    const width = stringWidth(segment);
-    if (cells + width > target) break;
-    cells += width;
-    column += segment.length;
-  }
-  return column;
-}
-
 export function cursorFromMouse(
   buffer: EditorBuffer,
   x: number,
   y: number,
   height: number,
+  sourceWidth = Infinity,
 ): EditorBuffer | undefined {
   // Editor layout: header on row 1, border on row 2, source starts on row 3.
   if (y < 3 || y >= height + 3) return undefined;
-  const row = visibleStart(buffer, height) + y - 3;
-  if (row >= buffer.lines.length) return undefined;
+  const viewport = visualViewport(buffer, sourceWidth, height);
+  const visual = viewport.rows[viewport.start + y - 3];
+  if (!visual) return undefined;
   const gutterWidth = String(buffer.lines.length).length + 3;
   const sourceColumn = Math.max(0, x - (4 + gutterWidth));
-  const column = columnAtDisplayCell(buffer.lines[row] ?? '', sourceColumn);
-  return {...buffer, cursor: {row, column}};
+  const column = columnOnVisualRow(buffer.lines, viewport.rows, viewport.start + y - 3, sourceColumn);
+  return {...buffer, cursor: {row: visual.row, column}};
 }

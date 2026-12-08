@@ -8,6 +8,7 @@ import {render} from 'ink';
 import {initializeProject, loadProject, loadStandaloneDocument} from './services/project.js';
 import {checkProject} from './services/check.js';
 import {exportBook, ExportFormat} from './services/export.js';
+import {isExportStyle, type ExportStyle} from './services/export-style.js';
 import {inspectTools, installPandoc, installTypst, platformLabel} from './services/tools.js';
 import {App, StandaloneEditor} from './ui/App.js';
 import {checkForUpdate, currentVersion, installPortableUpdate} from './services/update.js';
@@ -90,10 +91,13 @@ program
   .description('Export a book without opening the TUI')
   .argument('<format>', 'Output format: epub or pdf')
   .argument('[directory]', 'Project directory', '.')
-  .action(async (format: string, directory: string) => {
+  .option('--style <style>', 'Book layout: literary or academic (omit to keep the original layout)')
+  .action(async (format: string, directory: string, options: {style?: string}) => {
     if (format !== 'epub' && format !== 'pdf') throw new Error('Format must be epub or pdf.');
+    if (options.style && !isExportStyle(options.style)) throw new Error('Style must be literary or academic.');
     const project = await loadProject(directory);
-    const output = await exportBook(project, format as ExportFormat, message => process.stdout.write(`${message}\n`));
+    const style = options.style as ExportStyle | undefined;
+    const output = await exportBook(project, format as ExportFormat, message => process.stdout.write(`${message}\n`), style ? {style} : {});
     process.stdout.write(`Export complete: ${output}\n`);
   });
 

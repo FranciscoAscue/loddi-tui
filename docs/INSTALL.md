@@ -2,9 +2,9 @@
 
 The source-based npm installation works on Windows, macOS, and Linux and requires Node.js 22.20 or newer. Pandoc and Typst remain optional.
 
-For a download that does **not** require Node.js or npm on the destination computer, use the [v0.1.0 portable release](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0) and follow [Portable downloads](PORTABLE.md). The steps below install from source instead.
+For a download that does **not** require Node.js or npm on the destination computer, use the [v0.2.0 portable release](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0) and follow [Portable downloads](PORTABLE.md). The steps below install from source instead.
 
-After portable assets are published, Loddi checks for updates at startup and asks before installation. Use `loddi update --check` to check from the terminal, or `loddi update` to check and confirm installation of a verified new version beside the current one. Non-interactive automation requires `loddi update --yes`. See the [update details](PORTABLE.md#updating-later). Source installations can use the same command to obtain a portable copy, but it does not replace an npm-global or checkout installation.
+After portable assets are published, Loddi checks for updates at startup and shows a non-blocking command suggestion when a newer release exists. Use `loddi update --check` to check from the terminal, or `loddi update` to check and confirm installation of a verified new version beside the current one. Non-interactive automation requires `loddi update --yes`. See the [update details](PORTABLE.md#updating-later). Source installations can use the same command to obtain a portable copy, but it does not replace an npm-global or checkout installation.
 
 ## Quick install from GitHub
 
@@ -24,11 +24,11 @@ git clone https://github.com/FranciscoAscue/loddi-tui.git
 cd loddi-tui
 npm ci
 npm pack --ignore-scripts
-npm install --global .\loddi-tui-0.1.0.tgz
+npm install --global .\loddi-tui-0.2.0.tgz
 loddi --version
 ```
 
-`npm ci` runs the `prepare` build, and `npm pack` creates a portable package without depending on npm's Git-install behavior. The tarball name shown above matches v0.1.0; use the filename printed by `npm pack` if it changes. These commands track `master`, so updates may change the installed code. For a reproducible install, check out a reviewed commit before `npm ci`. Review the installer source before piping it to Bash.
+`npm ci` runs the `prepare` build, and `npm pack` creates a portable package without depending on npm's Git-install behavior. The tarball name shown above matches v0.2.0; use the filename printed by `npm pack` if it changes. These commands track `master`, so updates may change the installed code. For a reproducible install, check out a reviewed commit before `npm ci`. Review the installer source before piping it to Bash.
 
 ## From npm (recommended once published)
 

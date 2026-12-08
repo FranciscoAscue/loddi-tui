@@ -319,8 +319,8 @@ export function Dashboard({
         {message !== 'Ready' && (
           <Box justifyContent="center"><Text color="yellow">{message}</Text></Box>
         )}
-        {updateNotice && message === 'Ready' && (
-          <Box justifyContent="center"><Text color="yellow">{updateNotice}</Text></Box>
+        {updateNotice && (
+          <Box justifyContent="center"><Text color="yellow">{updateNotice}{updateNotice.endsWith('run loddi update') ? ' · or /update here' : ''}</Text></Box>
         )}
       </Box>
     </Box>
