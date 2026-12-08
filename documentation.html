@@ -52,22 +52,22 @@ loddi --version</code></pre>
 cd loddi-tui
 npm ci
 npm pack --ignore-scripts
-npm install --global .\loddi-tui-0.1.0.tgz
+npm install --global .\loddi-tui-0.2.0.tgz
 loddi --version</code></pre>
-        <p>Use the archive filename printed by <code>npm pack</code> if the version is no longer 0.1.0. The shell script requires curl and tar; it builds from <code>master</code>, then installs the package without sudo. Neither route installs Node.js. If <code>loddi</code> is not found after installation, check that npm's global binary directory is on <code>PATH</code>. See the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/INSTALL.md">full installation guide</a> for troubleshooting and removal.</p>
+        <p>Use the archive filename printed by <code>npm pack</code> if the version is no longer 0.2.0. The shell script requires curl and tar; it builds from <code>master</code>, then installs the package without sudo. Neither route installs Node.js. If <code>loddi</code> is not found after installation, check that npm's global binary directory is on <code>PATH</code>. See the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/INSTALL.md">full installation guide</a> for troubleshooting and removal.</p>
       </section>
       <section id="portable">
         <h2>Portable downloads</h2>
         <p>The project can build platform-specific <code>.tar.gz</code> archives with Node.js included. A portable build runs without a separate Node or npm installation: use <code>./loddi</code> on Linux/macOS or <code>.\loddi.cmd</code> on Windows.</p>
-        <p>Download <a href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.1.0">Loddi v0.1.0</a> for Linux x64/ARM64, macOS Intel/Apple Silicon or Windows x64. Download its adjacent <code>.sha256</code> file and check it before extraction. Read the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/PORTABLE.md">portable guide</a> for commands and limitations.</p>
+        <p>Download <a href="https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0">Loddi v0.2.0</a> for Linux x64/ARM64, macOS Intel/Apple Silicon or Windows x64. Download its adjacent <code>.sha256</code> file and check it before extraction. Read the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/PORTABLE.md">portable guide</a> for commands and limitations.</p>
       </section>
       <section id="updates">
         <h2>Updates</h2>
-        <p>When a newer portable release is available, the TUI asks before downloading it. You can also open <code>/update</code> or use the terminal:</p>
+        <p>When a newer portable release is available, Loddi shows a non-blocking <code>loddi update</code> suggestion at startup, including when you open a single Markdown file. Open <code>/update</code> or use the terminal:</p>
         <pre><code>loddi update --check   # check only
 loddi update           # ask before installing
 loddi update --yes     # confirm in a script</code></pre>
-        <p>The updater verifies the archive and installs it beside the current version. Restart using the launcher path it prints. It does not replace an npm-global installation or touch manuscript files. Version 0.1.0 is currently the latest release, so it will not offer itself as an update. See the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/PORTABLE.md#updating-later">update guide</a>.</p>
+        <p>The updater verifies the archive and installs it beside the current version. Restart using the launcher path it prints. It does not replace an npm-global installation or touch manuscript files. See the <a href="https://github.com/FranciscoAscue/loddi-tui/blob/master/docs/PORTABLE.md#updating-later">update guide</a>.</p>
       </section>
       <section id="navigation">
         <h2>Navigation and commands</h2>
@@ -87,7 +87,7 @@ loddi ./existing-folder</code></pre>
       </section>
       <section id="editor">
         <h2>Editor</h2>
-        <p>The editor shows Markdown source with syntax highlighting, including language-aware fenced code. Press <kbd>Ctrl+P</kbd> to insert headings, lists, code, Mermaid, LaTeX math or images. Select with arrows and Enter, or use the option letter. You can also focus or remove a Markdown block from this menu.</p>
+        <p>The editor shows Markdown source with syntax highlighting, including language-aware fenced code. Long lines wrap visually to the next screen row without changing the saved Markdown; arrows, Page Up/Page Down and mouse clicks follow those screen rows. Press <kbd>Ctrl+P</kbd> to insert headings, lists, code, Mermaid, LaTeX math or images. Select with arrows and Enter, or use the option letter. You can also focus or remove a Markdown block from this menu.</p>
         <div class="key-grid">
           <div><kbd>Ctrl+S</kbd><span>Save</span></div>
           <div><kbd>Ctrl+P</kbd><span>Insert Markdown</span></div>
@@ -122,7 +122,10 @@ codex login status</code></pre>
 loddi tools install pandoc
 loddi tools install typst
 loddi export epub ./my-book
-loddi export pdf ./my-book</code></pre>
+loddi export pdf ./my-book
+loddi export epub ./my-book --style literary
+loddi export pdf ./my-book --style academic</code></pre>
+        <p>In the TUI export screen, choose <strong>Literary</strong> or <strong>Academic</strong>, then PDF or EPUB. Styled PDFs use Typst. Literary PDF uses A5 pages and indented prose. Academic PDF uses A4 pages, numbered sections when enabled, and numbered display equations. Both EPUB styles include their own CSS. EPUB 3 mathematics uses MathML, which some readers do not display reliably. Explicit styles add the style name to the output filename. Omit <code>--style</code> in the CLI to keep the original layout and filename.</p>
         <p>Run <code>/install pandoc</code> and <code>/install typst</code> inside the TUI if you prefer. EPUB uses Pandoc. PDF uses Pandoc and Typst by default. Loddi installs managed tools in user data, not system directories. Use <code>/fonts</code> to choose a PDF font and <code>/review</code> to check the manuscript before export.</p>
       </section>
       <section id="files">
