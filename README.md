@@ -6,16 +6,29 @@
 
 Loddi is a cross-platform terminal publishing environment for writing books in Markdown. Project files remain plain Markdown, YAML, BibTeX, images, and other portable assets.
 
-## Current features
+## Quick start
+
+**Install 0.3.0 from source** for book settings, proofreading, undo/redo, and custom export styles. **Download portable 0.2.0** to run Loddi with Node.js included. Choose your system in the [installation guide](https://franciscoascue.github.io/loddi-tui/documentation.html#install).
+
+Once installed, create and open a book:
+
+```bash
+loddi init ./my-book --title "My book"
+loddi ./my-book
+```
+
+Type `/` for commands or `?` for shortcuts. Use `/settings` to edit book metadata. To publish, run `loddi tools setup` once, then open `/export` and choose a layout and format. To edit a single file, run `loddi ./notes.md`.
+
+## Features
 
 - project creation and validated `book.yaml` manifests;
 - cover, chapter, section, image, and bibliography structure;
 - automatically generated `SUMMARY.md`;
 - centered manuscript search and command launcher;
 - single-pane Markdown source editor with soft-wrapped lines, Markdown and language-aware code highlights, plus quick insertion of headings, code, diagrams, math, images, and citations;
-- optional Codex assistant in the editor palette for insert, block edit, and chat, with a proposal preview before applying;
+- optional Codex assistant for insertion, block editing, chat, and paragraph proofreading, with selectable models and a preview before applying edits;
 - project checks and optional dependency detection;
-- EPUB and PDF export with literary and academic book styles;
+- EPUB and PDF export with built-in Literary and Academic layouts and installable JSON style modules;
 - user-local, on-demand Pandoc and Typst installation;
 - startup release check with a non-blocking `loddi update` suggestion, plus `/update` for a confirmed, verified side-by-side portable update;
 - inline slash commands and modal operational screens;
@@ -58,9 +71,11 @@ npm run check
 npm run build
 ```
 
-## Documentation site
+## User guide
 
-The [website](https://franciscoascue.github.io/loddi-tui/) and its source are in [`site/`](site/README.md), with local asciicast demos. Preview them with `npx serve site`. The `gh-pages` branch publishes the site and must be synchronized with `site/` when it changes. On the website, `/` opens navigation commands and `?` shows shortcuts.
+The [user guide](https://franciscoascue.github.io/loddi-tui/documentation.html) covers setup, keyboard shortcuts, citations, Codex, and publishing. For examples, watch the [terminal demos](https://franciscoascue.github.io/loddi-tui/#demo).
+
+### Developer checks
 
 The package can be checked without a global install:
 
