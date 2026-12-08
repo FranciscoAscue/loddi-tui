@@ -14,13 +14,13 @@ This is a portable folder, **not a single binary**. Keep `loddi` or `loddi.cmd`,
 | macOS Apple Silicon | `macos-arm64.tar.gz` | `./loddi --help` |
 | Windows x64 | `windows-x64.tar.gz` | `.\loddi.cmd --help` in PowerShell |
 
-Download the archive matching your system from [Loddi v0.2.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0), together with its `.sha256` file. All five archives passed their platform smoke tests. GitHub's automatically generated source archive is not the portable application.
+Download the archive matching your system from [Loddi v0.3.0 on GitHub Releases](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.3.0), together with its `.sha256` file. All five archives passed their platform smoke tests. GitHub's automatically generated source archive is not the portable application.
 
 On Linux or macOS:
 
 ```bash
-tar -xzf loddi-v0.2.0-linux-x64.tar.gz   # use your platform's filename
-cd loddi-v0.2.0-linux-x64
+tar -xzf loddi-v0.3.0-linux-x64.tar.gz   # use your platform's filename
+cd loddi-v0.3.0-linux-x64
 ./loddi --version
 ./loddi init ./my-book --title "My book"
 ```
@@ -28,8 +28,8 @@ cd loddi-v0.2.0-linux-x64
 On Windows PowerShell, Windows includes `tar` for `.tar.gz` extraction:
 
 ```powershell
-tar -xf .\loddi-v0.2.0-windows-x64.tar.gz
-cd .\loddi-v0.2.0-windows-x64
+tar -xf .\loddi-v0.3.0-windows-x64.tar.gz
+cd .\loddi-v0.3.0-windows-x64
 .\loddi.cmd --version
 ```
 

@@ -2,7 +2,7 @@
 
 The source-based npm installation works on Windows, macOS, and Linux and requires Node.js 22.20 or newer. Pandoc and Typst remain optional.
 
-For a download that does **not** require Node.js or npm on the destination computer, use the [v0.2.0 portable release](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.2.0) and follow [Portable downloads](PORTABLE.md). The steps below install from source instead.
+For a download that does **not** require Node.js or npm on the destination computer, use the [v0.3.0 portable release](https://github.com/FranciscoAscue/loddi-tui/releases/tag/v0.3.0) and follow [Portable downloads](PORTABLE.md). The steps below install from source instead.
 
 After portable assets are published, Loddi checks for updates at startup and shows a non-blocking command suggestion when a newer release exists. Use `loddi update --check` to check from the terminal, or `loddi update` to check and confirm installation of a verified new version beside the current one. Non-interactive automation requires `loddi update --yes`. See the [update details](PORTABLE.md#updating-later). Source installations can use the same command to obtain a portable copy, but it does not replace an npm-global or checkout installation.
 
